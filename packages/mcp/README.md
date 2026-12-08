@@ -22,6 +22,7 @@ Wrap any existing MCP server using `xron-mcp --wrap`:
 {
   "mcpServers": {
     "bigquery-compressed": {
+      "defer_loading": true,
       "command": "xron-mcp",
       "args": ["--wrap", "npx", "-y", "@ergut/mcp-bigquery-server"],
       "env": {

@@ -14,3 +14,20 @@ packages/*/dist/
 packages/*/node_modules/
 site/node_modules/
 graphify-out/
+
+# === ai-brain-kit:v2.0 (Zero Merge-Conflict & Zero Index Bloat) ===
+.wolf/memory.md
+.wolf/hooks/_session.json
+.wolf/token-ledger.json
+token-ledger.json
+.Jules/
+.gitnexus/
+.archify/
+archify.config.json
+.archifyignore
+graphify-out/cache/
+graphify-out/20*/
+graphify-out/graph.html
+graphify-out/.graphify_*
+graphify-out/manifest.json
+.stryker-tmp/

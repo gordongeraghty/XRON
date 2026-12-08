@@ -1,0 +1,25 @@
+{
+  "fable-pre-tool-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node C:/GitHub/fable-method/hooks/pre_tool_guard.mjs",
+            "timeout": 4
+          }
+        ]
+      }
+    ]
+  },
+  "fable-stop-hygiene-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node C:/GitHub/fable-method/hooks/stop_hygiene_gate.mjs",
+        "timeout": 10
+      }
+    ]
+  }
+}
