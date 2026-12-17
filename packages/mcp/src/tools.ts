@@ -1,0 +1,288 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { XRON, XronLevelOrAuto } from 'xron-format';
+
+export const SERVER_NAME = 'xron-mcp';
+export const SERVER_VERSION = (() => {
+  try {
+    const pkgPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../package.json',
+    );
+    return (JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string }).version ?? '0.3.0';
+  } catch {
+    return '0.3.0';
+  }
+})();
+
+export const FORMAT_HINT =
+  '[XRON lossless table: @S=schema, @D=dict ($ref), @T=col template, @P=substr (%N;), @X=delta cols (+N/+Ns), ~=repeat]';
+
+export const HOST_LIMITS = {
+  vscode_copilot_bytes: 7800,
+  antigravity_and_codex_bytes: 8800,
+};
+
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
+export const STANDALONE_TOOLS = [
+  {
+    name: 'xron_compress',
+    title: 'Compress JSON to Lossless XRON',
+    description:
+      'Compresses a JSON string or workspace JSON file into lossless XRON format (reducing LLM context tokens by up to 80% with CRC32 @C integrity verification). Returns raw JSON unchanged if payload is smaller than min_compress_size or cannot be shortened.',
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        json_text: {
+          type: 'string',
+          description: 'Raw JSON string to compress losslessly into XRON.',
+        },
+        file_path: {
+          type: 'string',
+          description:
+            'Optional workspace-relative path to a .json file (reads locally without bloating prompt context).',
+        },
+        level: {
+          type: 'string',
+          enum: ['auto', '1', '2', '3'],
+          default: 'auto',
+          description:
+            "Compression level ('auto' picks the minimum BPE token encoding and guarantees never-worse than JSON).",
+        },
+        min_compress_size: {
+          type: 'integer',
+          minimum: 0,
+          maximum: 1048576,
+          default: 150,
+          description: 'Minimum UTF-8 JSON byte length before compression runs in auto mode.',
+        },
+      },
+    },
+  },
+  {
+    name: 'xron_decompress',
+    title: 'Decompress & Verify XRON to JSON',
+    description:
+      'Parses an XRON payload back into canonical JSON while enforcing strict CRC32 (@C) checksum and row-cardinality (@N) integrity checks.',
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['xron_text'],
+      properties: {
+        xron_text: {
+          type: 'string',
+          description: 'XRON-encoded document (optionally prefixed with the [XRON ...] hint line).',
+        },
+        pretty: {
+          type: 'boolean',
+          default: false,
+          description: 'Format returned JSON with 2-space indentation when true.',
+        },
+      },
+    },
+  },
+  {
+    name: 'xron_analyze',
+    title: 'Analyse JSON Token Savings & MCP Host Spill Thresholds',
+    description:
+      'Analyses a JSON string or workspace JSON file across XRON Levels 1, 2, and 3, reporting token reduction, active compression layers, and whether XRON keeps the response underneath VS Code Copilot (8 KiB) and Antigravity/Codex (10 KiB) inline tool-output limits.',
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        json_text: {
+          type: 'string',
+          description: 'Raw JSON string to inspect.',
+        },
+        file_path: {
+          type: 'string',
+          description: 'Optional workspace-relative path to a .json file to inspect.',
+        },
+      },
+    },
+  },
+];
+
+/**
+ * Resolve a user-supplied file_path strictly within the current workspace (process.cwd()),
+ * rejecting parent directory traversal and symlink escapes.
+ */
+export function resolveWorkspaceSafePath(filePath: string): string {
+  if (!filePath || typeof filePath !== 'string') {
+    throw new Error('file_path must be a non-empty string');
+  }
+  const rootReal = fs.realpathSync(process.cwd());
+  const candidate = path.resolve(rootReal, filePath);
+  const rel = path.relative(rootReal, candidate);
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+    throw new Error('Access denied: file_path escapes the current workspace');
+  }
+  if (!fs.existsSync(candidate)) {
+    throw new Error(`File not found: ${filePath}`);
+  }
+  const targetReal = fs.realpathSync(candidate);
+  const targetRel = path.relative(rootReal, targetReal);
+  if (targetRel === '..' || targetRel.startsWith('..' + path.sep) || path.isAbsolute(targetRel)) {
+    throw new Error('Access denied: symlink resolves outside the current workspace');
+  }
+  return targetReal;
+}
+
+function readJsonInput(args: Record<string, unknown>): { raw: string; parsed: unknown } {
+  const jsonText = args.json_text;
+  const filePath = args.file_path;
+  let raw: string;
+  if (typeof jsonText === 'string' && jsonText.length > 0) {
+    raw = jsonText;
+  } else if (typeof filePath === 'string' && filePath.length > 0) {
+    const safePath = resolveWorkspaceSafePath(filePath);
+    raw = fs.readFileSync(safePath, 'utf8');
+  } else {
+    throw new Error('Provide either json_text or file_path');
+  }
+  const parsed = JSON.parse(raw);
+  return { raw, parsed };
+}
+
+export interface ContentItem {
+  type: string;
+  text?: string;
+  [k: string]: unknown;
+}
+
+export function compressToolContentItems(
+  items: ContentItem[],
+  minCompressSize = 150,
+  isError = false,
+): ContentItem[] {
+  if (isError || !Array.isArray(items)) return items;
+  return items.map((item) => {
+    if (item.type !== 'text' || typeof item.text !== 'string') return item;
+    const trimmed = item.text.trim();
+    if (
+      Buffer.byteLength(trimmed, 'utf8') < minCompressSize ||
+      (!trimmed.startsWith('{') && !trimmed.startsWith('['))
+    ) {
+      return item;
+    }
+    try {
+      const parsed = JSON.parse(trimmed);
+      const compressed = XRON.stringify(parsed, { level: 'auto', minCompressSize });
+      // Never prepend FORMAT_HINT if auto fell back to raw JSON or if hint wipes out byte savings
+      if (!compressed.startsWith('@v')) return item;
+      const framed = `${FORMAT_HINT}\n${compressed}`;
+      if (Buffer.byteLength(framed, 'utf8') >= Buffer.byteLength(trimmed, 'utf8')) {
+        return item;
+      }
+      return { ...item, type: 'text', text: framed };
+    } catch {
+      return item;
+    }
+  });
+}
+
+export async function handleStandaloneToolCall(
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<{ content: ContentItem[]; isError?: boolean }> {
+  try {
+    if (name === 'xron_compress') {
+      const { raw, parsed } = readJsonInput(args);
+      const rawLevel = typeof args.level === 'string' ? args.level : 'auto';
+      const level: XronLevelOrAuto =
+        rawLevel === '1' ? 1 : rawLevel === '2' ? 2 : rawLevel === '3' ? 3 : 'auto';
+      const minCompressSize =
+        typeof args.min_compress_size === 'number' ? args.min_compress_size : 150;
+
+      const compressed = XRON.stringify(parsed, { level, minCompressSize });
+      const origBytes = Buffer.byteLength(raw, 'utf8');
+      const outBytes = Buffer.byteLength(compressed, 'utf8');
+      const meta = {
+        original_bytes: origBytes,
+        compressed_bytes: outBytes,
+        byte_reduction_pct: origBytes > 0 ? Number(((1 - outBytes / origBytes) * 100).toFixed(1)) : 0,
+        used_xron: compressed.startsWith('@v'),
+      };
+      return {
+        content: compressed.startsWith('@v')
+          ? [
+              { type: 'text', text: compressed },
+              { type: 'text', text: JSON.stringify(meta) },
+            ]
+          : [{ type: 'text', text: compressed }],
+      };
+    }
+
+    if (name === 'xron_decompress') {
+      const xronText = args.xron_text;
+      if (typeof xronText !== 'string' || !xronText.trim()) {
+        throw new Error('xron_text must be a non-empty string');
+      }
+      let stripped = xronText;
+      if (xronText.startsWith('[XRON')) {
+        const nlIdx = xronText.indexOf('\n');
+        stripped = nlIdx === -1 ? '' : xronText.slice(nlIdx + 1);
+      }
+      stripped = stripped.replace(/\n\n<!-- xron_meta: [\s\S]*? -->\s*$/, '');
+      const parsed = XRON.parse(stripped, { strictValidation: true });
+      const pretty = args.pretty === true;
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(parsed, null, pretty ? 2 : undefined),
+          },
+        ],
+      };
+    }
+
+    if (name === 'xron_analyze') {
+      const { raw, parsed } = readJsonInput(args);
+      const stats = await XRON.analyze(parsed, { level: 'auto' });
+      const rec = XRON.recommend(parsed, { level: 'auto' });
+      const autoOut = XRON.stringify(parsed, { level: 'auto' });
+      const jsonBytes = Buffer.byteLength(raw, 'utf8');
+      const xronBytes = Buffer.byteLength(autoOut, 'utf8');
+      const report = {
+        json_bytes: jsonBytes,
+        xron_bytes: xronBytes,
+        byte_reduction_pct:
+          jsonBytes > 0 ? Number(((1 - xronBytes / jsonBytes) * 100).toFixed(1)) : 0,
+        ...stats,
+        recommended_level: rec.recommendedLevel,
+        will_compress: rec.willCompress,
+        inline_host_fit: {
+          vscode_copilot_limit_bytes: HOST_LIMITS.vscode_copilot_bytes,
+          fits_vscode_copilot: xronBytes <= HOST_LIMITS.vscode_copilot_bytes,
+          antigravity_and_codex_limit_bytes: HOST_LIMITS.antigravity_and_codex_bytes,
+          fits_antigravity_and_codex: xronBytes <= HOST_LIMITS.antigravity_and_codex_bytes,
+        },
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(report, null, 2) }],
+      };
+    }
+
+    return {
+      isError: true,
+      content: [{ type: 'text', text: `Unknown tool: ${name}` }],
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      isError: true,
+      content: [{ type: 'text', text: `Error: ${message}` }],
+    };
+  }
+}

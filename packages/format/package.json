@@ -1,8 +1,8 @@
 {
   "name": "xron-format",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "homepage": "https://gordongeraghty.github.io/XRON/",
-  "description": "Extensible Reduced Object Notation — lossless data serialization achieving up to ~80% token reduction for LLM contexts",
+  "description": "Extensible Reduced Object Notation: lossless data serialisation achieving up to 80% token reduction for LLM contexts",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -51,15 +51,19 @@
     "vitest": "^4.1.10"
   },
   "peerDependencies": {
+    "gpt-tokenizer": ">=2.0.0",
     "tiktoken": ">=1.0.0"
   },
   "peerDependenciesMeta": {
+    "gpt-tokenizer": {
+      "optional": true
+    },
     "tiktoken": {
       "optional": true
     }
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "repository": {
     "type": "git",

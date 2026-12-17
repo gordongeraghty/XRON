@@ -5,6 +5,12 @@
  * and replaces them with %N references to a @P header.
  */
 
+import { CostModel } from '../types.js';
+import {
+  estimateBpeStringTokens,
+  estimateSubstringRefBpeTokens,
+} from '../utils/token-counter.js';
+
 export interface SubstringEntry {
   value: string;
   index: number;
@@ -51,6 +57,7 @@ export function buildSubstringDictionary(
   minLength: number = 6,
   minFrequency: number = 3,
   maxEntries: number = 32,
+  costModel: CostModel = 'chars',
 ): SubstringEntry[] {
   // 1. Collect all eligible cell values
   const eligibleValues: string[] = [];
@@ -140,8 +147,17 @@ export function buildSubstringDictionary(
     if (isRedundant) continue;
 
     // Verify net savings including header cost
-    const headerCost = candidate.value.length + 4; // rough: entry length + ", " + overhead
-    if (candidate.savings <= headerCost) continue;
+    if (costModel === 'tokens') {
+      const subTokens = estimateBpeStringTokens(candidate.value);
+      const refTokens = estimateSubstringRefBpeTokens(selected.length);
+      if (subTokens <= refTokens) continue;
+      const totalTokenSavings = (subTokens - refTokens) * candidate.frequency;
+      const headerTokenCost = subTokens + 2; // value + ", "
+      if (totalTokenSavings <= headerTokenCost) continue;
+    } else {
+      const headerCost = candidate.value.length + 4; // rough: entry length + ", " + overhead
+      if (candidate.savings <= headerCost) continue;
+    }
 
     selected.push({
       value: candidate.value,

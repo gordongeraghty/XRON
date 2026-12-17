@@ -36,7 +36,7 @@ import {
 } from './format/header.js';
 import { crc32Hex } from './utils/crc32.js';
 import { escapeValue, escapeKey } from './format/escape.js';
-import { getSeparatorConfig, getFieldSep } from './pipeline/tokenizer-opt.js';
+import { getSeparatorConfig, getFieldSep, estimateTokens } from './pipeline/tokenizer-opt.js';
 import {
   ColumnTemplate,
   detectColumnTemplates,
@@ -96,20 +96,44 @@ export function stringify(value: any, options?: XronOptions): string {
       return stringify(value, { ...opts, level: 1 });
     }
 
+    // Enforce circular-reference and maxDepth guards before JSON.stringify / BigInt scan
+    checkCircular(value, new WeakSet(), 0, opts.maxDepth);
+
     // JSON.stringify loses BigInt type info, so only use it as a candidate
     // when the data contains no BigInts (preserving losslessness).
     const hasBigInt = containsBigInt(value);
-    const jsonStr = hasBigInt
-      ? null
-      : JSON.stringify(value);
+    const jsonStr = hasBigInt ? null : JSON.stringify(value);
 
-    // Try all XRON levels and pick the shortest output
+    // Honour minCompressSize when JSON fallback is lossless (UTF-8 byte length without Node Buffer)
+    if (
+      jsonStr !== null &&
+      opts.minCompressSize > 0 &&
+      new TextEncoder().encode(jsonStr).length < opts.minCompressSize
+    ) {
+      return jsonStr;
+    }
+
+    // Evaluate levels 1, 2, 3 under token-aware BPE cost modelling so auto mode
+    // never substitutes 1-token words with 2-token $refs or 1-token ints with 2-token +deltas.
+    const score = (s: string) =>
+      options?.costModel === 'chars' ? s.length : estimateTokens(s, opts.tokenizer);
+
     let bestOutput: string | null = jsonStr;
+    let bestScore = jsonStr !== null ? score(jsonStr) : Infinity;
+
+    const autoCostModel = options?.costModel ?? 'tokens';
+
     for (const lvl of [1, 2, 3] as const) {
       try {
-        const candidate = stringify(value, { ...opts, level: lvl });
-        if (bestOutput === null || candidate.length < bestOutput.length) {
+        const candidate = stringify(value, { ...opts, level: lvl, costModel: autoCostModel });
+        const candidateScore = score(candidate);
+        if (
+          bestOutput === null ||
+          candidateScore < bestScore ||
+          (candidateScore === bestScore && candidate.length < bestOutput.length)
+        ) {
           bestOutput = candidate;
+          bestScore = candidateScore;
         }
       } catch {
         // If a level fails, skip it
@@ -158,6 +182,7 @@ export function stringify(value: any, options?: XronOptions): string {
       maxSize: opts.maxDictSize,
       minLength: opts.minDictValueLength,
       minFrequency: opts.minDictFrequency,
+      costModel: opts.costModel,
     });
     dictLookup = createDictLookup(dictEntries);
   }
@@ -406,7 +431,12 @@ function encodeSchemaArray(
         }
         rawRows[i] = row;
       }
-      deltaColumnsInfo = analyzeDeltaColumns(rawRows, schema, opts.deltaThreshold);
+      deltaColumnsInfo = analyzeDeltaColumns(
+        rawRows,
+        schema,
+        opts.deltaThreshold,
+        opts.costModel,
+      );
 
       // Dictionary substitution (Layer 3) already ran, so a repeated date may
       // now be a "$0" ref. Temporal delta reads the cell text to get its
@@ -445,7 +475,13 @@ function encodeSchemaArray(
 
     // 3. Substring Dictionary Compression (Level 3)
     if (level >= 3) {
-      const substringEntries = buildSubstringDictionary(parsed2D);
+      const substringEntries = buildSubstringDictionary(
+        parsed2D,
+        6,
+        3,
+        32,
+        opts.costModel,
+      );
       if (substringEntries.length > 0) {
         lines.push(formatSubstringDictHeader(substringEntries.map(e => e.value)));
         parsed2D = applySubstringRefs(parsed2D, substringEntries);

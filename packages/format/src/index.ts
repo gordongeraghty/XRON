@@ -46,9 +46,11 @@ import {
   XronLevelOrAuto,
   XronAnalysis,
   TokenizerProfile,
+  CostModel,
   DEFAULT_OPTIONS,
 } from './types.js';
-import { estimateTokenCount } from './utils/token-counter.js';
+import { countTokensWithMode } from './utils/token-counter.js';
+import { parseDictHeader, parseDeltaColumnsHeader } from './format/header.js';
 import { assessData, assessDataExact, XronRecommendation } from './pipeline/adaptive.js';
 
 /**
@@ -63,59 +65,48 @@ async function analyze(
   const tokenizer = opts.tokenizer;
 
   // Get JSON baseline
+  const breakdownCostModel = options?.costModel ?? (opts.level === 'auto' ? 'tokens' : opts.costModel);
   const jsonStr = JSON.stringify(value);
-  const inputTokens = estimateTokenCount(jsonStr, tokenizer);
-
-  // Get XRON at each level
   const l1Str = stringify(value, { ...opts, level: 1 });
-  const l2Str = stringify(value, { ...opts, level: 2 });
-  const l3Str = stringify(value, { ...opts, level: 3 });
+  const l2Str = stringify(value, { ...opts, level: 2, costModel: breakdownCostModel });
+  const l3Str = stringify(value, { ...opts, level: 3, costModel: breakdownCostModel });
+  const chosenStr = stringify(value, opts);
 
-  const l1Tokens = estimateTokenCount(l1Str, tokenizer);
-  const l2Tokens = estimateTokenCount(l2Str, tokenizer);
-  const l3Tokens = estimateTokenCount(l3Str, tokenizer);
-
-  const outputTokens = estimateTokenCount(
-    stringify(value, opts),
-    tokenizer,
-  );
+  const [inRes, l1Res, l2Res, l3Res, outRes] = await Promise.all([
+    countTokensWithMode(jsonStr, tokenizer),
+    countTokensWithMode(l1Str, tokenizer),
+    countTokensWithMode(l2Str, tokenizer),
+    countTokensWithMode(l3Str, tokenizer),
+    countTokensWithMode(chosenStr, tokenizer),
+  ]);
 
   // Count schemas and dictionary entries from Level 2 output
   const l2Lines = l2Str.split('\n');
   const schemas = l2Lines.filter(l => l.startsWith('@S ')).length;
-  const dictLine = l2Lines.find(l => l.startsWith('@D:'));
-  const dictEntries = dictLine
-    ? dictLine.slice(4).split(',').filter(v => v.trim()).length
-    : 0;
+  const dictLine = l2Lines.find(l => l.startsWith('@D'));
+  const dictEntries = dictLine ? (parseDictHeader(dictLine)?.length ?? 0) : 0;
 
-  // Count delta columns from Level 3 output
+  // Count delta columns from Level 3 @X: header
   const l3Lines = l3Str.split('\n');
-  let deltaColumns = 0;
-  // Look for +N patterns in data rows
-  const dataStartIdx = l3Lines.findIndex(l => l.startsWith('@N'));
-  if (dataStartIdx >= 0 && dataStartIdx + 2 < l3Lines.length) {
-    const secondDataRow = l3Lines[dataStartIdx + 2]; // first data row after header
-    if (secondDataRow) {
-      const cells = secondDataRow.split(',').map(c => c.trim());
-      deltaColumns = cells.filter(c => c.startsWith('+')).length;
-    }
-  }
+  const deltaLine = l3Lines.find(l => l.startsWith('@X'));
+  const deltaColumns = deltaLine ? (parseDeltaColumnsHeader(deltaLine)?.length ?? 0) : 0;
 
-  const reduction = inputTokens > 0
-    ? Math.round((1 - outputTokens / inputTokens) * 100)
+  const reduction = inRes.tokens > 0
+    ? Math.round((1 - outRes.tokens / inRes.tokens) * 100)
     : 0;
 
   return {
-    inputTokens,
-    outputTokens,
+    inputTokens: inRes.tokens,
+    outputTokens: outRes.tokens,
+    tokenMode: inRes.mode,
     reduction,
     schemas,
     dictEntries,
     deltaColumns,
     breakdown: {
-      level1Tokens: l1Tokens,
-      level2Tokens: l2Tokens,
-      level3Tokens: l3Tokens,
+      level1Tokens: l1Res.tokens,
+      level2Tokens: l2Res.tokens,
+      level3Tokens: l3Res.tokens,
     },
   };
 }
@@ -178,4 +169,5 @@ export type {
   XronAnalysis,
   XronRecommendation,
   TokenizerProfile,
+  CostModel,
 };

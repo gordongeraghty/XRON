@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { estimateTokenCount } from '../../src/utils/token-counter.js';
 import { XRON } from '../../src/index.js';
 import { assessData } from '../../src/pipeline/adaptive.js';
 
@@ -208,8 +209,8 @@ describe('adaptive vs fixed level output', () => {
   it('auto chooses a level no worse than L2 for large repeated data', () => {
     const autoOut = XRON.stringify(LARGE_UNIFORM, { level: 'auto' });
     const l2Out = XRON.stringify(LARGE_UNIFORM, { level: 2 });
-    // Auto should be ≤ the size of L2 (it will pick L2 or L3)
-    expect(autoOut.length).toBeLessThanOrEqual(l2Out.length + 50); // small tolerance
+    // Auto optimizes BPE tokens (costModel: 'tokens'), so token count is <= L2
+    expect(estimateTokenCount(autoOut)).toBeLessThanOrEqual(estimateTokenCount(l2Out));
   });
 
   it('does not use L3 overhead for data that only benefits from L1', () => {

@@ -1,124 +1,50 @@
-import { describe, it, expect } from "vitest";
-import { XRON } from "xron-format";
+import { describe, it, expect } from 'vitest';
+import { XRON } from 'xron-format';
+import { compressToolContentItems, FORMAT_HINT } from '../src/tools.js';
 
-const FORMAT_HINT =
-  "[XRON compressed — tabular format, $ = dictionary ref, + = delta]";
+describe('xron-mcp compression', () => {
+  it('compresses large JSON array content to XRON with FORMAT_HINT', () => {
+    const data = Array.from({ length: 15 }, (_, i) => ({
+      id: i + 1,
+      name: `Employee ${i + 1}`,
+      dept: i % 2 === 0 ? 'Sales_Enterprise_APAC' : 'Engineering_Platform',
+    }));
+    const input = [{ type: 'text', text: JSON.stringify(data) }];
+    const [result] = compressToolContentItems(input, 150, false);
 
-/**
- * Mirrors the compression logic from the proxy's tool-call handler.
- * Extracted here so we can test it without spinning up MCP transports.
- */
-function compressContent(
-  items: Array<{ type: string; text?: string; [k: string]: unknown }>,
-) {
-  return items.map((item) => {
-    if (item.type === "text" && item.text) {
-      const trimmed = item.text.trim();
-      if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-        try {
-          const parsed = JSON.parse(trimmed);
-          const compressed = XRON.stringify(parsed, { level: "auto" });
-          return { type: "text", text: `${FORMAT_HINT}\n${compressed}` };
-        } catch {
-          return item;
-        }
-      }
+    expect(result.text!.startsWith(FORMAT_HINT)).toBe(true);
+    const xronBody = result.text!.slice(FORMAT_HINT.length + 1);
+    const restored = XRON.parse(xronBody, { strictValidation: true });
+    expect(restored).toEqual(data);
+  });
+
+  it('passes through small JSON payloads (< 150 bytes) without FORMAT_HINT', () => {
+    for (const raw of ['{"a":1}', '[]', '{}', '{"key":"value"}']) {
+      const input = [{ type: 'text', text: raw }];
+      const [result] = compressToolContentItems(input, 150, false);
+      expect(result.text).toBe(raw);
     }
-    return item;
-  });
-}
-
-describe("xron-mcp compression", () => {
-  it("compresses JSON array content to XRON", () => {
-    const data = [
-      { id: 1, name: "Alice", dept: "Sales" },
-      { id: 2, name: "Bob", dept: "Sales" },
-      { id: 3, name: "Carol", dept: "Engineering" },
-    ];
-    const input = [{ type: "text", text: JSON.stringify(data) }];
-    const [result] = compressContent(input);
-
-    expect(result.text).toContain(FORMAT_HINT);
-    // XRON output should be lossless — parse it back
-    const xronBody = result.text!.slice(FORMAT_HINT.length + 1);
-    const restored = XRON.parse(xronBody);
-    expect(restored).toEqual(data);
   });
 
-  it("compresses JSON object content to XRON", () => {
-    const data = { status: "ok", count: 42, items: ["a", "b", "c"] };
-    const input = [{ type: "text", text: JSON.stringify(data) }];
-    const [result] = compressContent(input);
-
-    expect(result.text).toContain(FORMAT_HINT);
-    const xronBody = result.text!.slice(FORMAT_HINT.length + 1);
-    const restored = XRON.parse(xronBody);
-    expect(restored).toEqual(data);
+  it('skips compression when isError is true', () => {
+    const data = Array.from({ length: 20 }, (_, i) => ({ id: i, msg: 'repeated error payload' }));
+    const raw = JSON.stringify(data);
+    const input = [{ type: 'text', text: raw }];
+    const [result] = compressToolContentItems(input, 150, true);
+    expect(result.text).toBe(raw);
   });
 
-  it("passes through non-JSON text unchanged", () => {
-    const input = [{ type: "text", text: "Hello, this is plain text." }];
-    const [result] = compressContent(input);
-    expect(result.text).toBe("Hello, this is plain text.");
+  it('passes through non-JSON text and invalid JSON unchanged', () => {
+    const plain = [{ type: 'text', text: 'Hello, this is plain text.' }];
+    expect(compressToolContentItems(plain)[0].text).toBe('Hello, this is plain text.');
+
+    const badJson = [{ type: 'text', text: '{not valid json: ]}' + ' '.repeat(200) }];
+    expect(compressToolContentItems(badJson)[0].text).toBe(badJson[0].text);
   });
 
-  it("passes through invalid JSON unchanged", () => {
-    const input = [{ type: "text", text: "{not valid json: ]}" }];
-    const [result] = compressContent(input);
-    expect(result.text).toBe("{not valid json: ]}");
-  });
-
-  it("passes through image content unchanged", () => {
-    const input = [
-      { type: "image", data: "base64data==", mimeType: "image/png" },
-    ];
-    const [result] = compressContent(input);
-    expect(result).toEqual(input[0]);
-  });
-
-  it("prepends the format hint line", () => {
-    const input = [{ type: "text", text: '{"a":1}' }];
-    const [result] = compressContent(input);
-    const firstLine = result.text!.split("\n")[0];
-    expect(firstLine).toBe(FORMAT_HINT);
-  });
-
-  it("handles empty array response gracefully", () => {
-    const input = [{ type: "text", text: "[]" }];
-    const [result] = compressContent(input);
-    expect(result.text).toContain(FORMAT_HINT);
-    const xronBody = result.text!.slice(FORMAT_HINT.length + 1);
-    const restored = XRON.parse(xronBody);
-    expect(restored).toEqual([]);
-  });
-
-  it("handles empty object response gracefully", () => {
-    const input = [{ type: "text", text: "{}" }];
-    const [result] = compressContent(input);
-    expect(result.text).toContain(FORMAT_HINT);
-    const xronBody = result.text!.slice(FORMAT_HINT.length + 1);
-    const restored = XRON.parse(xronBody);
-    expect(restored).toEqual({});
-  });
-
-  it("handles empty content array", () => {
-    const result = compressContent([]);
-    expect(result).toEqual([]);
-  });
-
-  it("handles mixed content types", () => {
-    const input = [
-      { type: "text", text: '{"key":"value"}' },
-      { type: "text", text: "plain text" },
-      { type: "image", data: "abc", mimeType: "image/jpeg" },
-    ];
-    const results = compressContent(input);
-
-    // First item: compressed
-    expect(results[0].text).toContain(FORMAT_HINT);
-    // Second item: unchanged
-    expect(results[1].text).toBe("plain text");
-    // Third item: unchanged
-    expect(results[2]).toEqual(input[2]);
+  it('passes through image content and empty arrays unchanged', () => {
+    const img = [{ type: 'image', data: 'base64data==', mimeType: 'image/png' }];
+    expect(compressToolContentItems(img)[0]).toEqual(img[0]);
+    expect(compressToolContentItems([])).toEqual([]);
   });
 });

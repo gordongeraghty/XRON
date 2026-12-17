@@ -14,8 +14,9 @@
  *              +1, Carol, Engineering
  */
 
-import { DeltaColumnInfo, SchemaDefinition } from '../types.js';
+import { CostModel, DeltaColumnInfo, SchemaDefinition } from '../types.js';
 import { expandDate } from './type-encoding.js';
+import { estimateBpeNumberTokens } from '../utils/token-counter.js';
 
 // ISO date string pattern (date-only or full datetime)
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
@@ -110,6 +111,7 @@ export function analyzeDeltaColumns(
   rows: any[][],
   schema: SchemaDefinition,
   threshold: number,
+  costModel: CostModel = 'chars',
 ): DeltaColumnInfo[] {
   if (rows.length < threshold) return [];
 
@@ -129,7 +131,7 @@ export function analyzeDeltaColumns(
     }
 
     // Check for numeric sequential pattern
-    const numericInfo = analyzeNumericColumn(values, col);
+    const numericInfo = analyzeNumericColumn(values, col, costModel);
     if (numericInfo) {
       deltaColumns.push(numericInfo);
     }
@@ -213,6 +215,7 @@ function analyzeTemporalColumn(
 function analyzeNumericColumn(
   values: any[],
   columnIndex: number,
+  costModel: CostModel = 'chars',
 ): DeltaColumnInfo | null {
   if (values.length < 2) return null;
 
@@ -252,6 +255,20 @@ function analyzeNumericColumn(
       const avgAbsDelta = sumDelta / BigInt(deltas.length);
 
       if (avgAbsDelta >= avgAbsValue / 2n) {
+        return null;
+      }
+    }
+
+    if (costModel === 'tokens') {
+      let rawTokenSum = 0;
+      let deltaTokenSum = 3; // @X: header overhead
+      for (let i = 1; i < bigValues.length; i++) {
+        rawTokenSum +=
+          bigValues[i] === bigValues[i - 1] ? 1 : estimateBpeNumberTokens(bigValues[i]);
+        const d = deltas[i - 1];
+        deltaTokenSum += estimateBpeNumberTokens(d >= 0n ? `+${d}` : String(d));
+      }
+      if (deltaTokenSum >= rawTokenSum) {
         return null;
       }
     }
@@ -297,6 +314,20 @@ function analyzeNumericColumn(
 
     if (avgAbsDelta >= avgAbsValue * 0.5) {
       return null; // Delta encoding would not save enough
+    }
+  }
+
+  if (costModel === 'tokens') {
+    let rawTokenSum = 0;
+    let deltaTokenSum = 3; // @X: header overhead
+    for (let i = 1; i < values.length; i++) {
+      rawTokenSum +=
+        values[i] === values[i - 1] ? 1 : estimateBpeNumberTokens(values[i]);
+      const d = deltas[i - 1];
+      deltaTokenSum += estimateBpeNumberTokens(d >= 0 ? `+${d}` : String(d));
+    }
+    if (deltaTokenSum >= rawTokenSum) {
+      return null;
     }
   }
 

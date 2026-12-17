@@ -6,7 +6,7 @@
     "packages/integrations/*"
   ],
   "scripts": {
-    "test": "vitest run --dir packages",
+    "test": "vitest run packages/ tests/contracts.test.ts",
     "build": "npm run build --workspaces"
   },
   "overrides": {

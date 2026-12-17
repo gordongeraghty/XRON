@@ -17,6 +17,9 @@ export type XronLevelOrAuto = XronLevel | 'auto';
 /** Supported BPE tokenizer profiles */
 export type TokenizerProfile = 'o200k_base' | 'cl100k_base' | 'claude';
 
+/** Cost model used when deciding whether dictionary, delta, or substring layers activate */
+export type CostModel = 'chars' | 'tokens';
+
 /** Serialization options */
 export interface XronOptions {
   /**
@@ -63,14 +66,22 @@ export interface XronOptions {
    * When `false` (default), log a `console.warn` and continue parsing.
    */
   strictValidation?: boolean;
+  /**
+   * Cost model for dictionary (`@D`), delta (`@X`), and substring (`@P`) layers.
+   * - `'chars'` (default for fixed levels 1-3): character-length savings heuristic.
+   * - `'tokens'` (used automatically in `level: 'auto'`): zero-dependency BPE token cost model.
+   */
+  costModel?: CostModel;
 }
 
 /** Analysis result showing compression metrics */
 export interface XronAnalysis {
-  /** Estimated token count for JSON.stringify output */
+  /** Token count for JSON.stringify output */
   inputTokens: number;
-  /** Estimated token count for XRON output */
+  /** Token count for XRON output */
   outputTokens: number;
+  /** Whether token counts are exact (via gpt-tokenizer/tiktoken) or estimated */
+  tokenMode?: 'exact' | 'estimated';
   /** Percentage reduction (0-100) */
   reduction: number;
   /** Number of schemas extracted */
@@ -151,4 +162,5 @@ export const DEFAULT_OPTIONS: Required<XronOptions> = {
   minCompressSize: 0,
   maxDepth: 64,
   strictValidation: false,
+  costModel: 'chars',
 };

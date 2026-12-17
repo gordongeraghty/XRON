@@ -6,10 +6,15 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const TMP = resolve(__dirname, '..', '.tmp-test');
-const CLI = resolve(__dirname, '..', 'src', 'index.ts');
+const DIST_CLI = resolve(__dirname, '..', 'dist', 'index.js');
+const SRC_CLI = resolve(__dirname, '..', 'src', 'index.ts');
 
 function run(...args: string[]): string {
-  return execSync(`npx tsx "${CLI}" ${args.map(a => `"${a}"`).join(' ')}`, {
+  const quotedArgs = args.map(a => `"${a}"`).join(' ');
+  const cmd = existsSync(DIST_CLI)
+    ? `node "${DIST_CLI}" ${quotedArgs}`
+    : `npx tsx "${SRC_CLI}" ${quotedArgs}`;
+  return execSync(cmd, {
     encoding: 'utf-8',
     cwd: TMP,
     timeout: 15000,
@@ -111,5 +116,22 @@ describe('xron-cli', () => {
   // 9. Errors on unknown command
   it('errors on unknown command', () => {
     expect(() => run('foobar', join(TMP, 'sample.json'))).toThrow();
+  });
+
+  // 10. Dynamic version from package.json
+  it('prints dynamic package version with --version and --help', () => {
+    const pkg = JSON.parse(readFileSync(resolve(__dirname, '..', 'package.json'), 'utf-8'));
+    expect(run('--version').trim()).toBe(pkg.version);
+    expect(run('--help')).toContain(`xron-cli v${pkg.version}`);
+  });
+
+  // 11. Respects --min-size and --level flags
+  it('respects --min-size and --level flags', () => {
+    const file = join(TMP, 'sample.json');
+    const rawFallback = run('compress', file, '--min-size', '5000');
+    expect(JSON.parse(rawFallback)).toEqual(SAMPLE_DATA);
+
+    const l1 = run('compress', file, '--level', '1');
+    expect(l1.trim().startsWith('@v1')).toBe(true);
   });
 });
