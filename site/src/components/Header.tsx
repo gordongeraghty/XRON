@@ -6,44 +6,46 @@ interface HeaderProps {
 }
 
 export default function Header({ darkMode, onToggleDark }: HeaderProps) {
+  const navClass = ({ isActive }: { isActive: boolean }) =>
+    `px-3 py-1.5 rounded text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6600] focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900 ${
+      isActive
+        ? 'text-[#ff7a1f] bg-[#ff6600]/15'
+        : 'text-gray-300 hover:text-white hover:bg-gray-800'
+    }`
+
   return (
-    <header className="sticky top-0 z-50 bg-gray-900 dark:bg-gray-900 border-b border-gray-700 dark:border-gray-800 shadow-lg">
+    <header className="sticky top-0 z-50 bg-gray-900 border-b border-gray-800 shadow-lg">
       <div className="max-w-screen-xl mx-auto px-4 flex items-center justify-between h-14">
         {/* Logo */}
-        <NavLink to="/playground" className="flex items-center gap-2 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900 rounded-md">
-          <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center font-bold text-white text-sm select-none">
-            X
+        <NavLink
+          to="/playground"
+          className="flex items-center gap-2.5 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6600] focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900 rounded-md"
+        >
+          <img
+            src="./xron-logo.jpg"
+            alt="XRON"
+            className="w-8 h-8 rounded-lg object-cover shadow-sm ring-1 ring-white/10 select-none"
+          />
+          <div className="flex items-baseline gap-2">
+            <span className="font-semibold text-white text-base tracking-tight">
+              XRON
+            </span>
+            <span className="hidden sm:inline text-xs font-mono text-gray-400">
+              v0.5.0
+            </span>
           </div>
-          <span className="font-semibold text-white text-base tracking-tight">
-            XRON Format
-          </span>
         </NavLink>
 
         {/* Nav links */}
-        <nav className="flex items-center gap-1">
-          <NavLink
-            to="/spec"
-            className={({ isActive }: { isActive: boolean }) =>
-              `px-3 py-1.5 rounded text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900 ${
-                isActive
-                  ? 'text-violet-400 bg-violet-900/40'
-                  : 'text-gray-300 hover:text-white hover:bg-gray-800'
-              }`
-            }
-          >
-            Spec
-          </NavLink>
-          <NavLink
-            to="/playground"
-            className={({ isActive }: { isActive: boolean }) =>
-              `px-3 py-1.5 rounded text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900 ${
-                isActive
-                  ? 'text-violet-400 bg-violet-900/40'
-                  : 'text-gray-300 hover:text-white hover:bg-gray-800'
-              }`
-            }
-          >
+        <nav className="flex items-center gap-1" aria-label="Main navigation">
+          <NavLink to="/playground" className={navClass}>
             Playground
+          </NavLink>
+          <NavLink to="/mcp-config" className={navClass}>
+            MCP Config
+          </NavLink>
+          <NavLink to="/spec" className={navClass}>
+            Spec
           </NavLink>
 
           {/* GitHub */}
@@ -51,7 +53,7 @@ export default function Header({ darkMode, onToggleDark }: HeaderProps) {
             href="https://github.com/gordongeraghty/XRON"
             target="_blank"
             rel="noopener noreferrer"
-            className="ml-1 p-2 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+            className="ml-1 p-2 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6600] focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
             aria-label="GitHub"
           >
             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
@@ -62,7 +64,7 @@ export default function Header({ darkMode, onToggleDark }: HeaderProps) {
           {/* Theme toggle */}
           <button
             onClick={onToggleDark}
-            className="ml-1 p-2 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+            className="ml-1 p-2 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6600] focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
             aria-label="Toggle dark mode"
             aria-pressed={darkMode}
           >

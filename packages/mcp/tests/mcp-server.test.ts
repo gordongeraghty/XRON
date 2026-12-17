@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -211,5 +211,13 @@ rl.on('line', (line) => {
       proc.stdin.end();
       proc.kill('SIGTERM');
     }
+  });
+
+  it('passes xron-mcp doctor self-test with ok=true | PASS', () => {
+    const out = execFileSync('node', [DIST_MCP, 'doctor'], { encoding: 'utf8' });
+    expect(out).toContain('ok=true | PASS');
+    expect(out).toContain('round_trip=true');
+    expect(out).toContain('small_passthrough=true');
+    expect(out).toContain('path_airlock=true');
   });
 });

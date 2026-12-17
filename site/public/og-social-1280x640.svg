@@ -1,24 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="XRON v0.5.0 Lossless JSON Token Compressor and MCP Proxy">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b0f17" />
-      <stop offset="100%" stop-color="#141b29" />
-    </linearGradient>
+    <pattern id="og-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.75" opacity="0.5"/>
+    </pattern>
   </defs>
-  <rect width="1280" height="640" fill="url(#bg)" />
-  <rect x="80" y="80" width="1120" height="480" rx="20" fill="#111827" stroke="#263145" stroke-width="2" />
-  <rect x="120" y="128" width="160" height="36" rx="8" fill="#ff6600" />
-  <text x="200" y="152" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" fill="#0b0f17">XRON v0.5.0</text>
-  <text x="120" y="232" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="54" font-weight="800" fill="#f8fafc">Stop Paying Frontier Rates</text>
-  <text x="120" y="296" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="54" font-weight="800" fill="#ff6600">for Curly Braces.</text>
-  <text x="120" y="362" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="24" fill="#cbd5e1">Lossless JSON serialisation and zero-dep MCP --wrap proxy (xron-mcp v0.3.0).</text>
-  <rect x="120" y="420" width="320" height="92" rx="12" fill="#0b0f17" stroke="#334155" />
+  <rect width="1280" height="640" fill="#0b0f17" />
+  <rect width="1280" height="640" fill="url(#og-grid)" />
+  <rect x="80" y="80" width="1120" height="480" rx="20" fill="#111827" stroke="#1e293b" stroke-width="1.5" />
+
+  <!-- Flat Interlocking XRON Mark -->
+  <g transform="translate(120, 120)">
+    <rect width="56" height="56" rx="12" fill="#0b0f17" stroke="#1e293b" stroke-width="1" />
+    <g transform="translate(6, 6) scale(0.6875)">
+      <path d="M 10,13 L 22,13 L 34,32 L 22,51 L 10,51 L 22,32 Z" fill="#ff6600"/>
+      <path d="M 54,13 L 42,13 L 34,25.5 L 38,32 L 34,38.5 L 42,51 L 54,51 L 42,32 Z" fill="#ff6600"/>
+    </g>
+  </g>
+  <rect x="192" y="130" width="146" height="36" rx="8" fill="#ff6600" />
+  <text x="265" y="154" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" fill="#0b0f17">XRON v0.5.0</text>
+
+  <text x="120" y="242" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="54" font-weight="800" fill="#f8fafc">Stop Paying Frontier Rates</text>
+  <text x="120" y="306" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="54" font-weight="800" fill="#ff6600">for Curly Braces.</text>
+  <text x="120" y="366" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="24" fill="#94a3b8">Lossless JSON serialisation and zero-dep MCP --wrap proxy (xron-mcp v0.3.0).</text>
+
+  <rect x="120" y="420" width="320" height="92" rx="12" fill="#0b0f17" stroke="#1e293b" />
   <text x="144" y="458" font-family="ui-monospace, monospace" font-size="20" fill="#94a3b8">120-row MCP reply</text>
   <text x="144" y="492" font-family="ui-monospace, monospace" font-size="26" font-weight="700" fill="#ff6600">33.5 KB -&gt; 4.79 KB</text>
-  <rect x="472" y="420" width="320" height="92" rx="12" fill="#0b0f17" stroke="#334155" />
+
+  <rect x="472" y="420" width="320" height="92" rx="12" fill="#0b0f17" stroke="#1e293b" />
   <text x="496" y="458" font-family="ui-monospace, monospace" font-size="20" fill="#94a3b8">o200k_base BPE</text>
-  <text x="496" y="492" font-family="ui-monospace, monospace" font-size="26" font-weight="700" fill="#38bdf8">Up to 80% Fewer Tokens</text>
-  <rect x="824" y="420" width="336" height="92" rx="12" fill="#0b0f17" stroke="#334155" />
+  <text x="496" y="492" font-family="ui-monospace, monospace" font-size="26" font-weight="700" fill="#f8fafc">Up to 80% Fewer Tokens</text>
+
+  <rect x="824" y="420" width="336" height="92" rx="12" fill="#0b0f17" stroke="#1e293b" />
   <text x="848" y="458" font-family="ui-monospace, monospace" font-size="20" fill="#94a3b8">Adversarial Fuzz</text>
   <text x="848" y="492" font-family="ui-monospace, monospace" font-size="26" font-weight="700" fill="#34d399">0 / 36,000+ Failures</text>
 </svg>

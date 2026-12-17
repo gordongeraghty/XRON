@@ -7,6 +7,7 @@
 - **Exact tokeniser mode reporting in `XRON.analyze()`:** Dynamically attempts `gpt-tokenizer` (`o200k_base` / `cl100k_base`) and `tiktoken`, returning `tokenMode: 'exact' | 'estimated'`.
 - **Zero-dep dual-mode `xron-mcp v0.3.0`:** Replaced `@modelcontextprotocol/sdk` with pure Node.js 20+ `stdio` JSON-RPC 2.0 (zero third-party runtime dependencies). Supports Standalone Mode (`xron_compress`, `xron_decompress`, `xron_analyze` with read-only annotations and workspace path-traversal airlock) and `--wrap` Proxy Mode (`minCompressSize: 150`, `isError` pass-through, no `FORMAT_HINT` on small or raw-JSON fallbacks).
 - **Ecosystem manifests & discovery:** Added `server.json` (`io.github.gordongeraghty/xron-mcp`), `glama.json`, root `Dockerfile`, `.claude-plugin/*`, `plugin.json`, `mcp_config.json`, `llms.txt`, `robots.txt` (`Allow: /`), and GitHub Pages deployment for `site/`.
+- **UI, UX & documentation polish:** Added `xron-mcp doctor` 15-second self-test, upgraded the Playground with a 4-card KPI strip (including live 8-10 KiB MCP inline fit status) and an interactive `/mcp-config` builder, added `docs/{quick-start,mcp-guide,troubleshooting}.md`, and introduced a flat Swiss-geometric brand mark with adaptive dark/light SVGs in `README.md`.
 
 ### Fixed
 - `XRON.stringify(data, { level: 'auto', minCompressSize })` now enforces `minCompressSize` when JSON fallback is lossless (`!containsBigInt(data)`).

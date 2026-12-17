@@ -1,9 +1,12 @@
 import readline from 'node:readline';
+import { XRON } from 'xron-format';
 import {
   SERVER_NAME,
   SERVER_VERSION,
   STANDALONE_TOOLS,
+  compressToolContentItems,
   handleStandaloneToolCall,
+  resolveWorkspaceSafePath,
 } from './tools.js';
 import { startProxyServer } from './proxy.js';
 
@@ -14,6 +17,7 @@ const HELP_TEXT = `${SERVER_NAME} v${SERVER_VERSION} - Zero-dependency dual-mode
 Usage:
   xron-mcp                                      Boot standalone MCP server (xron_compress, xron_decompress, xron_analyze)
   xron-mcp [--min-size <bytes>] --wrap <cmd>    Wrap any upstream stdio MCP server and compress JSON tool replies
+  xron-mcp doctor                               Run 15-second self-test (round-trip, CRC32, small-payload, path airlock)
 
 Options:
   --wrap <cmd> [args...]   Upstream MCP server command to wrap
@@ -157,6 +161,30 @@ function main(): void {
   if (ownArgs.includes('--help') || ownArgs.includes('-h')) {
     console.log(HELP_TEXT);
     return;
+  }
+
+  if (ownArgs[0] === 'doctor' || ownArgs.includes('--doctor')) {
+    const sample = Array.from({ length: 12 }, (_, i) => ({
+      id: 1000 + i,
+      dept: i % 2 === 0 ? 'Sales_APAC_Enterprise' : 'Engineering_Core',
+      active: true,
+    }));
+    const encoded = XRON.stringify(sample, { level: 'auto', minCompressSize: 150 });
+    const roundTripOk =
+      encoded.startsWith('@v') &&
+      JSON.stringify(XRON.parse(encoded, { strictValidation: true })) === JSON.stringify(sample);
+    const smallPass = compressToolContentItems([{ type: 'text', text: '{"a":1}' }], 150, false)[0].text === '{"a":1}';
+    let airlockOk = false;
+    try {
+      resolveWorkspaceSafePath('../package.json');
+    } catch {
+      airlockOk = true;
+    }
+    const ok = roundTripOk && smallPass && airlockOk;
+    console.log(
+      `ok=${ok} | ${ok ? 'PASS' : 'FAIL'} | ${SERVER_NAME} v${SERVER_VERSION} | round_trip=${roundTripOk} small_passthrough=${smallPass} path_airlock=${airlockOk}`,
+    );
+    process.exit(ok ? 0 : 1);
   }
 
   if (wrapIdx !== -1) {

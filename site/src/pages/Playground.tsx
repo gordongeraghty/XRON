@@ -107,6 +107,29 @@ export default function Playground() {
     return autoContent.length > 0 && autoContent === jsonContent
   }, [formatResults])
 
+  const kpi = useMemo(() => {
+    const jsonTokens = tokenCounts['json'] ?? 0
+    const autoTokens = tokenCounts['xron-auto'] ?? 0
+    const jsonContent = formatResults['json']?.content ?? ''
+    const autoContent = formatResults['xron-auto']?.content ?? ''
+    const jsonBytes = new TextEncoder().encode(jsonContent).length
+    const autoBytes = new TextEncoder().encode(autoContent).length
+    const tokPct = jsonTokens > 0 ? Math.round(((jsonTokens - autoTokens) / jsonTokens) * 100) : 0
+    const bytePct = jsonBytes > 0 ? Math.round(((jsonBytes - autoBytes) / jsonBytes) * 100) : 0
+    const roundTripOk = !formatResults['xron-auto']?.error && !formatResults['xron-auto']?.roundTrip
+    return {
+      jsonTokens,
+      autoTokens,
+      tokPct,
+      jsonBytes,
+      autoBytes,
+      bytePct,
+      roundTripOk,
+      fitsCopilot: autoBytes <= 7800,
+      fitsAntigravity: autoBytes <= 8800,
+    }
+  }, [tokenCounts, formatResults])
+
   const [showCaveats, setShowCaveats] = useState(false)
   const [showWhySmaller, setShowWhySmaller] = useState(false)
   const [copiedXron, setCopiedXron] = useState(false)
@@ -151,6 +174,74 @@ export default function Playground() {
         </p>
       </div>
 
+      {/* KPI Summary Strip */}
+      {data && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4">
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400">
+              o200k_base Tokens
+            </div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-xl font-bold text-gray-900 dark:text-white tabular-nums">
+                {kpi.autoTokens.toLocaleString()}
+              </span>
+              <span className="text-xs font-semibold text-[#ff6600]">
+                {kpi.tokPct > 0 ? `-${kpi.tokPct}%` : '0%'}
+              </span>
+            </div>
+            <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 tabular-nums">
+              from {kpi.jsonTokens.toLocaleString()} JSON tokens
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4">
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400">
+              UTF-8 Wire Size
+            </div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-xl font-bold text-gray-900 dark:text-white tabular-nums">
+                {kpi.autoBytes.toLocaleString()} B
+              </span>
+              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {kpi.bytePct > 0 ? `-${kpi.bytePct}%` : '0%'}
+              </span>
+            </div>
+            <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 tabular-nums">
+              from {kpi.jsonBytes.toLocaleString()} B JSON
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4">
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400">
+              Lossless Round-Trip
+            </div>
+            <div className="mt-1 flex items-center gap-2">
+              <span className={`inline-block w-2.5 h-2.5 rounded-full ${kpi.roundTripOk ? 'bg-emerald-500' : 'bg-red-500'}`} />
+              <span className={`text-base font-bold ${kpi.roundTripOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
+                {kpi.roundTripOk ? 'Verified' : 'Failed'}
+              </span>
+            </div>
+            <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+              parse(stringify(x)) === x
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4">
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400">
+              MCP Inline Fit
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${kpi.fitsCopilot ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}`}>
+                Copilot 8K: {kpi.fitsCopilot ? 'Inline' : 'Spills'}
+              </span>
+              <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${kpi.fitsAntigravity ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}`}>
+                Codex/AG 10K: {kpi.fitsAntigravity ? 'Inline' : 'Spills'}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="flex gap-1 mb-6 border-b border-gray-200 dark:border-gray-700" role="tablist" aria-label="Data source">
         {(['presets', 'custom'] as TabId[]).map(t => (
@@ -161,9 +252,9 @@ export default function Playground() {
             aria-controls={`tabpanel-${t}`}
             id={`tab-${t}`}
             onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium rounded-t transition-colors border-b-2 -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+            className={`px-4 py-2 text-sm font-medium rounded-t transition-colors border-b-2 -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6600] ${
               tab === t
-                ? 'border-violet-500 text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/30'
+                ? 'border-[#ff6600] text-[#ff6600] bg-[#ff6600]/10'
                 : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
             }`}
           >
@@ -209,27 +300,29 @@ export default function Playground() {
 
       {/* Recommendation panel */}
       {recommendation && (
-        <div className="mb-6 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 p-4 text-sm">
-          <div className="flex items-start gap-2">
-            <span className="text-lg leading-none select-none">💡</span>
+        <div className="mb-6 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 text-sm">
+          <div className="flex items-start gap-3">
+            <svg className="w-5 h-5 text-[#ff6600] shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-indigo-800 dark:text-indigo-200 mb-0.5">
+              <p className="font-semibold text-gray-900 dark:text-gray-100 mb-0.5">
                 {autoUsedJson ? (
                   <>
                     Recommendation: Raw JSON
-                    <span className="ml-2 text-xs font-normal text-[#ff6600]">(Auto-mode selected raw JSON — payload too small for XRON compression overhead)</span>
+                    <span className="ml-2 text-xs font-normal text-[#ff6600]">(Auto-mode selected raw JSON: payload too small for XRON compression overhead)</span>
                   </>
                 ) : (
                   <>
                     Recommendation: Level {recommendation.recommendedLevel}
                     {!recommendation.willCompress && (
-                      <span className="ml-2 text-xs font-normal text-indigo-500 dark:text-indigo-400">(compression skipped — payload too small)</span>
+                      <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">(compression skipped: payload too small)</span>
                     )}
                   </>
                 )}
               </p>
-              <p className="text-indigo-700 dark:text-indigo-300 mb-1">{recommendation.reason}</p>
-              <p className="text-xs text-indigo-500 dark:text-indigo-400">
+              <p className="text-gray-600 dark:text-gray-300 mb-1">{recommendation.reason}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 Characteristics:{' '}
                 {recommendation.characteristics.distinctSchemas} schema{recommendation.characteristics.distinctSchemas !== 1 ? 's' : ''} ·{' '}
                 {recommendation.characteristics.dictionaryPotential} dictionary entr{recommendation.characteristics.dictionaryPotential !== 1 ? 'ies' : 'y'} ·{' '}
@@ -240,7 +333,7 @@ export default function Playground() {
                 <div className="mt-2">
                   <button
                     onClick={() => setShowCaveats(v => !v)}
-                    className="text-xs text-indigo-500 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-200 underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
+                    className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6600] rounded"
                     aria-expanded={showCaveats}
                     aria-controls="caveats-list"
                   >
@@ -249,8 +342,8 @@ export default function Playground() {
                   {showCaveats && (
                     <ul id="caveats-list" className="mt-1.5 flex flex-col gap-1">
                       {recommendation.caveats.map((c: string, i: number) => (
-                        <li key={i} className="text-xs text-indigo-600 dark:text-indigo-400 flex gap-1.5">
-                          <span className="select-none shrink-0">⚠</span>
+                        <li key={i} className="text-xs text-gray-600 dark:text-gray-400 flex gap-1.5">
+                          <span className="select-none shrink-0 text-[#ff6600]">!</span>
                           <span>{c}</span>
                         </li>
                       ))}
@@ -266,10 +359,10 @@ export default function Playground() {
                   {showWhySmaller ? 'Hide explanation' : 'Why is this smaller?'}
                 </button>
                 {showWhySmaller && (
-                  <div className="mt-1.5 text-xs text-indigo-600 dark:text-indigo-400 bg-indigo-100 dark:bg-indigo-900/40 rounded-lg p-3 space-y-1">
-                    <p><strong>XRON</strong> is strictly lossless — it preserves exact data types (BigInt, Date, null) through round-trip serialisation. This requires schema headers (@S, @D, @N) that add overhead on small payloads.</p>
-                    <p><strong>TOON/TRON</strong> use lighter notation but lack dictionary encoding, delta compression, and type-aware encoding — so they fall behind on larger datasets.</p>
-                    <p><strong>Auto mode</strong> guarantees "never worse than JSON": if no XRON level beats raw JSON, it returns JSON directly.</p>
+                  <div className="mt-1.5 text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-950 rounded-lg p-3 space-y-1 border border-gray-200 dark:border-gray-800">
+                    <p><strong>XRON</strong> is strictly lossless: it preserves exact data types (BigInt, Date, null) through round-trip serialisation. This requires schema headers (@S, @D, @N) that add overhead on small payloads.</p>
+                    <p><strong>TOON/TRON</strong> use lighter notation but lack dictionary encoding, delta compression, and type-aware encoding, so they fall behind on larger datasets.</p>
+                    <p><strong>Auto mode</strong> guarantees &quot;never worse than JSON&quot;: if no XRON level beats raw JSON in BPE tokens, it returns JSON directly.</p>
                   </div>
                 )}
               </div>
@@ -287,10 +380,10 @@ export default function Playground() {
               key={fmt}
               aria-pressed={activeFormats.includes(fmt)}
               onClick={() => toggleFormat(fmt)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6600] ${
                 activeFormats.includes(fmt)
-                  ? 'bg-violet-600 border-violet-600 text-white shadow-sm'
-                  : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-violet-400 hover:text-violet-600 dark:hover:text-violet-400'
+                  ? 'bg-[#ff6600] border-[#ff6600] text-white shadow-sm'
+                  : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-[#ff6600] hover:text-[#ff6600]'
               }`}
             >
               {FORMAT_LABELS[fmt]}

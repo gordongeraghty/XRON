@@ -3,7 +3,7 @@
   "name": "xron",
   "displayName": "XRON Token Compressor",
   "version": "0.3.0",
-  "logo": "site/favicon.svg",
+  "logo": "docs/assets/xron-logo.jpg",
   "description": "Lossless JSON-to-XRON token compression MCP server, --wrap proxy for data-heavy MCP tools, and XRON compression skill.",
   "suggestedPrompts": [
     "Run xron_analyze on a large JSON fixture to check BPE token savings and inline host byte thresholds",

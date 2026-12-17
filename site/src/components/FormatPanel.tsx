@@ -118,7 +118,7 @@ export default function FormatPanel({
           </div>
           <div className="text-sm mt-0.5 h-5">
             {isBaseline ? (
-              <span className="text-violet-500 dark:text-violet-400 font-medium">(Baseline)</span>
+              <span className="text-[#ff6600] font-medium">(Baseline)</span>
             ) : pctDiff !== null ? (
               <span className={pctDiff < 0 ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-red-500 dark:text-red-400 font-medium'}>
                 {pctDiff > 0 ? '+' : ''}{pctDiff.toFixed(1)}%
@@ -130,7 +130,7 @@ export default function FormatPanel({
           onClick={handleCopy}
           title="Copy to clipboard"
           aria-label={copied ? "Copied to clipboard" : "Copy to clipboard"}
-          className="mt-1 p-1.5 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+          className="mt-1 p-1.5 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6600]"
         >
           {copied ? (
             <svg className="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

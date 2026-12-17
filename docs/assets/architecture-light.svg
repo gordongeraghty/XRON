@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 270" width="960" height="270" role="img" aria-labelledby="arch-light-title arch-light-desc">
+  <title id="arch-light-title">XRON Compression and MCP Proxy Pipeline</title>
+  <desc id="arch-light-desc">Shows a 33.5 KB raw JSON MCP reply compressed by XRON into 4.79 KB inline XRON under 8-10 KiB IDE limits.</desc>
+  <defs>
+    <pattern id="arch-grid-light" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#e2e8f0" stroke-width="0.75" opacity="0.8"/>
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <rect width="100%" height="100%" rx="12" fill="url(#arch-grid-light)"/>
+
+  <!-- Box 1: Upstream -->
+  <rect x="32" y="48" width="256" height="174" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="52" y="80" fill="#64748b" font-size="11" font-weight="700" font-family="system-ui, -apple-system, Segoe UI, sans-serif">UPSTREAM DATA / MCP TOOL</text>
+  <text x="52" y="108" fill="#0f172a" font-size="18" font-weight="700" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Raw JSON Reply</text>
+  <text x="52" y="136" fill="#dc2626" font-size="14" font-weight="700" font-family="ui-monospace, Menlo, monospace">33,542 B · 11,744 tok</text>
+  <text x="52" y="164" fill="#475569" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Repeated keys, quotes,</text>
+  <text x="52" y="182" fill="#475569" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">and strings blow 8-10 KiB</text>
+  <text x="52" y="200" fill="#dc2626" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">IDE inline spill limits.</text>
+
+  <!-- Arrow 1 -->
+  <path d="M 294,135 L 334,135" stroke="#ea580c" stroke-width="2.5" stroke-linecap="round"/>
+  <polygon points="334,129 346,135 334,141" fill="#ea580c"/>
+
+  <!-- Box 2: XRON Engine -->
+  <rect x="352" y="34" width="264" height="202" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="1.5"/>
+  <g transform="translate(370, 50) scale(0.4)">
+    <path d="M 10,13 L 22,13 L 34,32 L 22,51 L 10,51 L 22,32 Z" fill="#ea580c"/>
+    <path d="M 54,13 L 42,13 L 34,25.5 L 38,32 L 34,38.5 L 42,51 L 54,51 L 42,32 Z" fill="#ea580c"/>
+  </g>
+  <text x="402" y="67" fill="#ea580c" font-size="11" font-weight="700" font-family="system-ui, -apple-system, Segoe UI, sans-serif">XRON v0.5.0 ENGINE (0 DEPS)</text>
+  <text x="372" y="96" fill="#0f172a" font-size="17" font-weight="700" font-family="system-ui, -apple-system, Segoe UI, sans-serif">BPE Token-Aware Auto</text>
+  <text x="372" y="124" fill="#334155" font-size="12" font-family="ui-monospace, Menlo, monospace">@S schema · @D dict ($ref)</text>
+  <text x="372" y="144" fill="#334155" font-size="12" font-family="ui-monospace, Menlo, monospace">@T tmpl   · @P substr (%N;)</text>
+  <text x="372" y="164" fill="#334155" font-size="12" font-family="ui-monospace, Menlo, monospace">@X delta  · ~ repeat</text>
+  <text x="372" y="188" fill="#059669" font-size="12" font-family="ui-monospace, Menlo, monospace">@C CRC32  · @N row guard</text>
+  <text x="372" y="214" fill="#64748b" font-size="11" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Skips &lt;150 B, isError &amp; net-negative swaps</text>
+
+  <!-- Arrow 2 -->
+  <path d="M 622,135 L 662,135" stroke="#059669" stroke-width="2.5" stroke-linecap="round"/>
+  <polygon points="662,129 674,135 662,141" fill="#059669"/>
+
+  <!-- Box 3: Host Agent -->
+  <rect x="680" y="48" width="248" height="174" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.2"/>
+  <text x="700" y="80" fill="#059669" font-size="11" font-weight="700" font-family="system-ui, -apple-system, Segoe UI, sans-serif">HOST AGENT INLINE REPLY</text>
+  <text x="700" y="108" fill="#0f172a" font-size="18" font-weight="700" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Lossless in 1 Turn</text>
+  <text x="700" y="136" fill="#059669" font-size="14" font-weight="700" font-family="ui-monospace, Menlo, monospace">4,791 B · 3,797 tok</text>
+  <text x="700" y="164" fill="#475569" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">-85.7% bytes / -67.7% tok</text>
+  <text x="700" y="182" fill="#475569" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Fits Copilot (8 KiB) and</text>
+  <text x="700" y="200" fill="#475569" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Antigravity/Codex (10 KiB).</text>
+</svg>

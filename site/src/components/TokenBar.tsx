@@ -12,10 +12,10 @@ const BAR_COLORS: Record<FormatId, string> = {
   'json-pretty': 'bg-blue-400 dark:bg-blue-500',
   'toon':        'bg-teal-400 dark:bg-teal-500',
   'tron':        'bg-cyan-400 dark:bg-cyan-500',
-  'xron-1':      'bg-violet-400 dark:bg-violet-500',
-  'xron-2':      'bg-purple-500 dark:bg-purple-400',
-  'xron-3':      'bg-fuchsia-500 dark:bg-fuchsia-400',
-  'xron-auto':   'bg-indigo-500 dark:bg-indigo-400',
+  'xron-1':      'bg-amber-500 dark:bg-amber-400',
+  'xron-2':      'bg-orange-500 dark:bg-orange-400',
+  'xron-3':      'bg-[#ff6600] dark:bg-[#ff7a1f]',
+  'xron-auto':   'bg-[#ff6600] dark:bg-[#ff6600]',
   'yaml':        'bg-amber-400 dark:bg-amber-500',
 }
 
@@ -48,7 +48,7 @@ export default function TokenBar({ counts, charCounts, activeFormats, baselineFo
                 </div>
                 <div className="w-24 text-xs text-right font-mono tabular-nums text-gray-700 dark:text-gray-300 shrink-0">
                   {count.toLocaleString()}
-                  {isBaseline && <span className="ml-1 text-violet-500 text-[10px]">●</span>}
+                  {isBaseline && <span className="ml-1 text-[#ff6600] text-[10px]">●</span>}
                 </div>
               </div>
             )
@@ -79,7 +79,7 @@ export default function TokenBar({ counts, charCounts, activeFormats, baselineFo
                 </div>
                 <div className="w-24 text-xs text-right font-mono tabular-nums text-gray-700 dark:text-gray-300 shrink-0">
                   {count.toLocaleString()} ch
-                  {isBaseline && <span className="ml-1 text-violet-500 text-[10px]">●</span>}
+                  {isBaseline && <span className="ml-1 text-[#ff6600] text-[10px]">●</span>}
                 </div>
               </div>
             )

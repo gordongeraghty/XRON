@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" role="img" aria-labelledby="xron-cover-light-title xron-cover-light-desc">
+  <title id="xron-cover-light-title">XRON Cover Banner</title>
+  <desc id="xron-cover-light-desc">XRON: Lossless JSON token compressor and zero-dependency MCP --wrap proxy cutting LLM context up to 80%.</desc>
+  <defs>
+    <pattern id="grid-light" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#e2e8f0" stroke-width="0.75" opacity="0.8"/>
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <rect width="100%" height="100%" rx="12" fill="url(#grid-light)"/>
+
+  <!-- Flat Swiss-Geometric XRON Mark (64x64 at x=48, y=54) -->
+  <g transform="translate(48, 54)">
+    <rect width="64" height="64" rx="14" fill="#0b0f17"/>
+    <path d="M 10,13 L 22,13 L 34,32 L 22,51 L 10,51 L 22,32 Z" fill="#ff6600"/>
+    <path d="M 54,13 L 42,13 L 34,25.5 L 38,32 L 34,38.5 L 42,51 L 54,51 L 42,32 Z" fill="#ff6600"/>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="136" y="82" fill="#0f172a" font-size="34" font-weight="800" letter-spacing="-0.5" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">XRON</text>
+  <text x="136" y="110" fill="#475569" font-size="15" font-weight="500" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">Lossless JSON token compressor and zero-dependency MCP --wrap proxy</text>
+
+  <!-- 3 Metric Chips -->
+  <rect x="136" y="140" width="184" height="32" rx="6" fill="#ff6600" fill-opacity="0.1" stroke="#ea580c" stroke-width="1"/>
+  <text x="228" y="160" fill="#c2410c" font-size="12" font-weight="700" font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">Up to 80% Fewer Tokens</text>
+
+  <rect x="332" y="140" width="168" height="32" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="416" y="160" fill="#0f172a" font-size="12" font-weight="700" font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">Zero Dependencies</text>
+
+  <rect x="512" y="140" width="248" height="32" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="636" y="160" fill="#475569" font-size="12" font-weight="700" font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">Node.js 20+ · Win / macOS / Linux</text>
+
+  <!-- Right-side Compression Schematic -->
+  <g transform="translate(800, 48)">
+    <rect x="0" y="0" width="116" height="10" rx="3" fill="#cbd5e1"/>
+    <rect x="0" y="18" width="104" height="10" rx="3" fill="#cbd5e1"/>
+    <rect x="0" y="36" width="112" height="10" rx="3" fill="#cbd5e1"/>
+    <path d="M 58,56 L 58,76" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="53,74 58,82 63,74" fill="#ea580c"/>
+    <rect x="24" y="92" width="68" height="10" rx="3" fill="#ea580c"/>
+    <rect x="24" y="110" width="52" height="10" rx="3" fill="#059669"/>
+  </g>
+</svg>

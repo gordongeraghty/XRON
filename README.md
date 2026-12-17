@@ -1,35 +1,68 @@
-# XRON (Extensible Reduced Object Notation)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/readme-cover-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/readme-cover-light.svg">
+  <img width="100%" alt="XRON: Lossless JSON token compressor and zero-dependency MCP --wrap proxy" src="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/readme-cover-light.svg">
+</picture>
 
-[![CI](https://github.com/gordongeraghty/XRON/actions/workflows/ci.yml/badge.svg)](https://github.com/gordongeraghty/XRON/actions/workflows/ci.yml)
-[![npm xron-format](https://img.shields.io/npm/v/xron-format?label=xron-format)](https://www.npmjs.com/package/xron-format)
-[![npm xron-mcp](https://img.shields.io/npm/v/xron-mcp?label=xron-mcp)](https://www.npmjs.com/package/xron-mcp)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<div align="center">
+  <p>
+    <a href="https://www.npmjs.com/package/xron-format"><img src="https://img.shields.io/npm/v/xron-format?color=ea580c&label=xron-format" alt="xron-format npm version"></a>
+    <a href="https://www.npmjs.com/package/xron-mcp"><img src="https://img.shields.io/npm/v/xron-mcp?color=ea580c&label=xron-mcp" alt="xron-mcp npm version"></a>
+    <a href="https://github.com/gordongeraghty/XRON/actions/workflows/ci.yml"><img src="https://github.com/gordongeraghty/XRON/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI Test Suite"></a>
+    <a href="packages/format/package.json"><img src="https://img.shields.io/badge/dependencies-0-ea580c.svg" alt="Zero Runtime Dependencies"></a>
+    <a href="packages/format/package.json"><img src="https://img.shields.io/badge/node-%3E%3D20.0.0-ea580c.svg" alt="Node.js 20 or newer"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ea580c.svg" alt="MIT License"></a>
+    <a href="https://gordongeraghty.github.io/XRON/"><img src="https://img.shields.io/badge/playground-interactive%20o200k__base-ea580c.svg" alt="Interactive Playground"></a>
+    <a href="https://glama.ai/mcp/servers/gordongeraghty/XRON"><img src="https://glama.ai/mcp/servers/gordongeraghty/XRON/badges/score.svg" alt="XRON MCP server score on Glama"></a>
+  </p>
+  <p>
+    <strong>Install MCP in:</strong>
+    <a href="https://cursor.com/en/install-mcp?name=xron-mcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInhyb24tbWNwQGxhdGVzdCJdfQ=="><img src="https://img.shields.io/badge/Cursor-one--click%20install-ea580c?logo=cursor&logoColor=white" alt="Install in Cursor"></a>
+    <a href="https://vscode.dev/redirect/mcp/install?name=xron-mcp&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22xron-mcp%40latest%22%5D%7D"><img src="https://img.shields.io/badge/VS%20Code-one--click%20install-ea580c" alt="Install in VS Code"></a>
+    <a href="#30-second-setup"><img src="https://img.shields.io/badge/Claude%20Code-install-ea580c?logo=claude&logoColor=white" alt="Install in Claude Code"></a>
+    <a href="#30-second-setup"><img src="https://img.shields.io/badge/Antigravity-install-ea580c" alt="Install in Antigravity"></a>
+    <a href="#30-second-setup"><img src="https://img.shields.io/badge/Windsurf-install-ea580c?logo=windsurf&logoColor=white" alt="Install in Windsurf"></a>
+    <a href="#30-second-setup"><img src="https://img.shields.io/badge/Codex-install-ea580c" alt="Install in Codex"></a>
+    <a href="#30-second-setup"><img src="https://img.shields.io/badge/OpenCode-install-ea580c" alt="Install in OpenCode"></a>
+  </p>
+</div>
 
-**Zero-dependency lossless JSON token compressor and dual-mode MCP `--wrap` proxy for LLM context windows.**
+**XRON (Extensible Reduced Object Notation)** is a zero-dependency lossless JSON token compressor and dual-mode `stdio` MCP server (`xron-mcp`) for **Antigravity, Claude Code, Cursor, VS Code, Windsurf, Codex, and OpenCode**. It strips repeated keys, quotes, braces, repeated multi-token strings, and sequential numeric or timestamp columns while preserving 100% lossless `XRON.parse(XRON.stringify(data))` round-trip identity verified by CRC32 (`@C`) checksums and `@N` row-cardinality guards.
 
-XRON eliminates repeated JSON keys, quotes, braces, repeated multi-token strings, shared URL/email prefixes, and sequential numeric or timestamp columns while preserving 100% lossless `XRON.parse(XRON.stringify(data))` round-trip identity verified by CRC32 (`@C`) checksums and `@N` row-cardinality guards.
+## What XRON solves
 
-- **Interactive Playground (`o200k_base`):** [gordongeraghty.github.io/XRON](https://gordongeraghty.github.io/XRON/)
-- **Format Specification:** [FORMAT_SPEC.md](FORMAT_SPEC.md)
-- **Benchmarks & Token Floor Study:** [BENCHMARKS.md](BENCHMARKS.md)
-- **Fuzz & Verification Record:** [docs/VERIFICATION.md](docs/VERIFICATION.md) (`0 / 36,000+` adversarial failures)
-- **Author Write-Up:** [gordongeraghty.com/work/xron](https://gordongeraghty.com/work/xron)
-
----
-
-## Why XRON? Beat the 8-10 KiB MCP Inline Spill Limit in One Turn
-
-Late-2026 coding and agent hosts silently punish large JSON tool replies:
+Database, BigQuery, Postgres, and Ads MCP tools return pretty JSON packed with repeated keys and boilerplate strings. That burns frontier context windows fast and triggers silent `8-10 KiB` host disk-spills or middle-truncation:
 
 - **VS Code Copilot** spills MCP replies above `8,192 B` to a temporary disk file.
 - **OpenAI Codex CLI** middle-cuts `CallToolResult` above `10,000 B`.
 - **Google Antigravity** spills replies above `10,240 B` to disk, forcing an extra file-read turn.
 
-A routine 120-row analytics or database query returns `33,542 B` (`11,744` `o200k_base` tokens) of pretty JSON. Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses that exact payload **losslessly** to `4,791 B` (`3,797` tokens: `-85.7%` wire bytes, `-67.7%` tokens) so it lands inline in a single turn.
+Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,542 B` (`11,744` `o200k_base` token) 120-row analytics reply down to `4,791 B` (`3,797` tokens: `-85.7%` bytes, `-67.7%` tokens) so it lands inline in a single turn with zero lost fields.
+
+## Start here
+
+| Your situation | Read this | Done when |
+| :--- | :--- | :--- |
+| Setting up `xron-format`, `xron-cli`, or `xron-mcp` | [Quick start](docs/quick-start.md) | `npx -y xron-mcp@latest doctor` prints `ok=true \| PASS` |
+| Testing `o200k_base` tokens on your own JSON | [Interactive Playground](https://gordongeraghty.github.io/XRON/) | You see live token savings and lossless round-trip verification |
+| Generating host config for `--wrap` or standalone MCP | [MCP Config Builder](https://gordongeraghty.github.io/XRON/#/mcp-config) | You copy your host JSON/TOML or CLI command |
+| Wrapping BigQuery, Postgres, or Ads MCP servers | [MCP Guide](docs/mcp-guide.md) | `xron-mcp --wrap` keeps tool replies under `8-10 KiB` inline |
+| Checking wire grammar, benchmarks, or fuzz proof | [FORMAT_SPEC.md](FORMAT_SPEC.md) · [BENCHMARKS.md](BENCHMARKS.md) · [VERIFICATION.md](docs/VERIFICATION.md) | You have exact token floor numbers and `0 / 36,000+` fuzz records |
+| Debugging small-payload fallback or Windows `npx` wrap | [Troubleshooting](docs/troubleshooting.md) | You know why `auto` chose raw JSON or which flag to pass |
 
 ---
 
-## Quick Start
+## How XRON works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/architecture-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/architecture-light.svg">
+  <img width="100%" alt="How XRON compresses a 33.5 KB JSON MCP reply into 4.79 KB lossless inline XRON under 8-10 KiB IDE limits" src="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/architecture-light.svg">
+</picture>
+
+---
+
+## 30-second setup
 
 ### 1. Library (`xron-format` v0.5.0, 0 runtime dependencies)
 
@@ -64,16 +97,14 @@ Sample `@v3` output structure (with `@C` CRC32 checksum and `@X` delta columns):
 +1	Carol	Engineering	+86400s
 ```
 
-### 2. Zero-Dependency Dual-Mode MCP Server & Proxy (`xron-mcp` v0.3.0)
+### 2. MCP Server & Proxy (`xron-mcp` v0.3.0)
 
-`xron-mcp` has **zero third-party runtime dependencies** (pure Node.js 20+ `stdio` JSON-RPC 2.0 + `xron-format`) and runs in two modes:
+```bash
+# 15-second self-test (round-trip, CRC32, small-payload pass-through, path airlock)
+npx -y xron-mcp@latest doctor
+```
 
-- **Standalone Mode (`npx -y xron-mcp`):** Exposes `xron_compress`, `xron_decompress`, and `xron_analyze` with read-only MCP annotations and workspace path-traversal protection.
-- **Proxy Wrap Mode (`npx -y xron-mcp --wrap <cmd> [args...]`):** Wraps any upstream `stdio` MCP server, passing through `isError: true` replies and small payloads (`< 150` bytes) untouched without adding format hints.
-
-#### One-Click & Copy-Paste IDE Configurations
-
-- **Cursor / VS Code / Antigravity (`mcp_config.json`):**
+Add `xron-mcp` to your MCP host config (Standalone Mode):
 
 ```json
 {
@@ -86,29 +117,26 @@ Sample `@v3` output structure (with `@C` CRC32 checksum and `@X` delta columns):
 }
 ```
 
-- **Claude Code Marketplace:**
+Or wrap any upstream `stdio` MCP server (`--wrap` Proxy Mode):
 
-```text
-/plugin marketplace add gordongeraghty/XRON
-```
-
-- **OpenCode (`opencode.jsonc`):**
-
-```jsonc
+```json
 {
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "xron-mcp": {
-      "type": "local",
-      "command": ["npx", "-y", "xron-mcp@latest"],
-      "enabled": true,
-      "environment": {}
+  "mcpServers": {
+    "bigquery-compressed": {
+      "command": "npx",
+      "args": ["-y", "xron-mcp@latest", "--wrap", "npx", "-y", "@ergut/mcp-bigquery-server"]
     }
   }
 }
 ```
 
-- **Glama / Official MCP Registry:** Published as `io.github.gordongeraghty/xron-mcp`.
+| MCP host | Where to add it |
+| :--- | :--- |
+| Antigravity | Add to `mcp_config.json`, or install via [plugin.json](plugin.json). |
+| Claude Code | Run `claude mcp add xron-mcp -- npx -y xron-mcp@latest`, or `/plugin marketplace add gordongeraghty/XRON`. |
+| Cursor / Windsurf | Paste into `~/.cursor/mcp.json` (or `.mcp.json`) or `~/.codeium/windsurf/mcp_config.json`. |
+| VS Code | Use the one-click badge above or add to `.vscode/mcp.json`. |
+| Codex / OpenCode | See [Quick start](docs/quick-start.md) or generate via [MCP Config Builder](https://gordongeraghty.github.io/XRON/#/mcp-config). |
 
 ### 3. CLI (`xron-cli` v0.4.0)
 
@@ -117,6 +145,25 @@ npx xron-cli compress data.json --level auto --min-size 150 -o data.xron
 npx xron-cli decompress data.xron -o restored.json
 npx xron-cli analyze data.json --exact-tokens
 ```
+
+---
+
+## Which package or tool to use
+
+| Package | Version | Role | Runtime Dependencies |
+| :--- | :--- | :--- | :--- |
+| [`xron-format`](packages/format) | `0.5.0` | Core encoder/decoder + BPE token-aware `auto` | `0` |
+| [`xron-mcp`](packages/mcp) | `0.3.0` | Dual-mode MCP server (`xron_compress`, `xron_decompress`, `xron_analyze`) & `--wrap` proxy | `xron-format` only |
+| [`xron-cli`](packages/cli) | `0.4.0` | Pipe-friendly CLI (`compress`, `decompress`, `analyze`) | `xron-format` only |
+| [`xron-langchain`](packages/integrations/langchain) | `0.2.0` | LangChain.js output parser & document compressor | `xron-format` |
+| [`xron-llamaindex`](packages/integrations/llamaindex) | `0.2.0` | LlamaIndex.TS output parser & node postprocessor | `xron-format` |
+| [`xron-vercel`](packages/integrations/vercel) | `0.2.0` | Vercel AI SDK message/tool compressor | `xron-format` |
+
+### Deliberate constraints
+
+- `xron-mcp` has **zero third-party runtime dependencies** (pure Node.js 20+ `stdio` JSON-RPC 2.0) to eliminate transitive HTTP/Express CVEs.
+- `--wrap` skips `isError: true` replies and payloads `< 150 B` without prepending `FORMAT_HINT`, and `xron_compress` / `xron_analyze` restrict `file_path` reads strictly inside `process.cwd()`.
+- In `level: 'auto'`, XRON guarantees never-worse BPE token output than raw JSON (`JSON.stringify`).
 
 ---
 
@@ -134,26 +181,11 @@ npx xron-cli analyze data.json --exact-tokens
 
 ## The 3-Layer Context-Economy Stack
 
-XRON focuses strictly on **structured JSON data**. It composes cleanly with terminal and local-inference tools:
-
 | Layer | Tool | What It Handles |
 | :--- | :--- | :--- |
 | **1. Structured JSON & Data MCPs** | **`XRON` (`xron-format` / `xron-mcp`)** | Database, BigQuery, Ads, and RAG JSON arrays (`-50%` to `-80%` tokens, 100% lossless) |
 | **2. Shell, Build Logs & HTML** | **`rtk` / `fastsh`** | Verbose terminal stdout, test logs, and scraped HTML |
-| **3. Local GPU Inference & Critique** | **`Fusion Bridge`** | Multi-file packing and cross-family diff critiques on local `llama-server` / Ollama |
-
----
-
-## Workspace Packages
-
-| Package | Version | Role | Dependencies |
-| :--- | :--- | :--- | :--- |
-| [`xron-format`](packages/format) | `0.5.0` | Core encoder/decoder + BPE token-aware `auto` | `0` runtime deps |
-| [`xron-mcp`](packages/mcp) | `0.3.0` | Dual-mode MCP server & `--wrap` proxy | `xron-format` only |
-| [`xron-cli`](packages/cli) | `0.4.0` | Pipe-friendly CLI (`compress`, `decompress`, `analyze`) | `xron-format` only |
-| [`xron-langchain`](packages/integrations/langchain) | `0.2.0` | LangChain.js output parser & compressor | `xron-format` |
-| [`xron-llamaindex`](packages/integrations/llamaindex) | `0.2.0` | LlamaIndex.TS output parser & node postprocessor | `xron-format` |
-| [`xron-vercel`](packages/integrations/vercel) | `0.2.0` | Vercel AI SDK message/tool compressor | `xron-format` |
+| **3. Local GPU Inference & Critique** | **[`Fusion Bridge`](https://github.com/gordongeraghty/fusion-bridge)** | Multi-file packing and cross-family diff critiques on local `llama-server` / Ollama |
 
 ## License
 

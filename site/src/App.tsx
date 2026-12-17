@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router'
 import Header from './components/Header'
 import Playground from './pages/Playground'
+import McpConfig from './pages/McpConfig'
 import Spec from './pages/Spec'
 import { useState, useEffect } from 'react'
 
@@ -21,6 +22,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/playground" replace />} />
         <Route path="/playground" element={<Playground />} />
+        <Route path="/mcp-config" element={<McpConfig />} />
         <Route path="/spec" element={<Spec />} />
       </Routes>
     </div>
