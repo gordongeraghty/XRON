@@ -1,108 +1,177 @@
-/**
- * xron-mcp — A lightweight MCP proxy that wraps any upstream MCP server
- * and compresses JSON tool responses using XRON before they reach the LLM.
- *
- * Usage: xron-mcp --wrap <command> [args...]
- */
-
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import readline from 'node:readline';
 import {
-  ListToolsRequestSchema,
-  CallToolRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
-import { XRON } from "xron-format";
+  SERVER_NAME,
+  SERVER_VERSION,
+  STANDALONE_TOOLS,
+  handleStandaloneToolCall,
+} from './tools.js';
+import { startProxyServer } from './proxy.js';
 
-const FORMAT_HINT =
-  "[XRON compressed — tabular format, $ = dictionary ref (base-62), + = delta, +Ns = temporal delta, @C = checksum, @A = 2D array, ~ = repeat]";
+const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
 
-// ---------------------------------------------------------------------------
-// CLI argument parsing
-// ---------------------------------------------------------------------------
+const HELP_TEXT = `${SERVER_NAME} v${SERVER_VERSION} - Zero-dependency dual-mode XRON MCP server and --wrap proxy
 
-const wrapIdx = process.argv.indexOf("--wrap");
-if (wrapIdx === -1 || wrapIdx + 1 >= process.argv.length) {
-  console.error("Usage: xron-mcp --wrap <command> [args...]");
-  process.exit(1);
+Usage:
+  xron-mcp                                      Boot standalone MCP server (xron_compress, xron_decompress, xron_analyze)
+  xron-mcp [--min-size <bytes>] --wrap <cmd>    Wrap any upstream stdio MCP server and compress JSON tool replies
+
+Options:
+  --wrap <cmd> [args...]   Upstream MCP server command to wrap
+  --min-size <bytes>       Minimum JSON byte length before compressing (default: 150 or XRON_MIN_COMPRESS_SIZE)
+  -v, --version            Show version
+  -h, --help               Show help`;
+
+function parseMinSize(argv: string[]): number {
+  const envVal = process.env.XRON_MIN_COMPRESS_SIZE;
+  let minSize = envVal ? Number(envVal) : 150;
+  const idx = argv.indexOf('--min-size');
+  if (idx !== -1 && idx + 1 < argv.length) {
+    minSize = Number(argv[idx + 1]);
+  }
+  if (!Number.isFinite(minSize) || minSize < 0) return 150;
+  return Math.floor(minSize);
 }
 
-const upstreamCommand = process.argv[wrapIdx + 1];
-const upstreamArgs = process.argv.slice(wrapIdx + 2);
+interface JsonRpcRequest {
+  jsonrpc?: string;
+  id?: string | number | null;
+  method?: string;
+  params?: Record<string, unknown>;
+}
 
-// ---------------------------------------------------------------------------
-// Connect to the upstream MCP server
-// ---------------------------------------------------------------------------
+function sendJsonRpc(payload: Record<string, unknown>): void {
+  process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...payload })}\n`);
+}
 
-const clientTransport = new StdioClientTransport({
-  command: upstreamCommand,
-  args: upstreamArgs,
-});
+function startStandaloneServer(): void {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    crlfDelay: Infinity,
+  });
+  const inFlight = new Set<Promise<void>>();
 
-const client = new Client(
-  { name: "xron-mcp-proxy", version: "0.1.0" },
-  { capabilities: {} },
-);
+  rl.on('line', (line) => {
+    const task = (async () => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
 
-await client.connect(clientTransport);
+      let req: JsonRpcRequest;
+      try {
+        req = JSON.parse(trimmed) as JsonRpcRequest;
+      } catch {
+        sendJsonRpc({
+          id: null,
+          error: { code: -32700, message: 'Parse error' },
+        });
+        return;
+      }
 
-// ---------------------------------------------------------------------------
-// Create the proxy MCP server
-// ---------------------------------------------------------------------------
+      if (!req || typeof req !== 'object' || Array.isArray(req)) {
+        sendJsonRpc({
+          id: null,
+          error: { code: -32600, message: 'Invalid Request' },
+        });
+        return;
+      }
 
-const server = new Server(
-  { name: "xron-mcp-proxy", version: "0.1.0" },
-  { capabilities: { tools: {} } },
-);
+      const { id, method, params } = req;
 
-// Forward tools/list — expose the same tools as upstream
-server.setRequestHandler(ListToolsRequestSchema, async () => {
-  const { tools } = await client.listTools();
-  return { tools };
-});
+      // Notifications (no id) require no response
+      if (id === undefined) {
+        return;
+      }
 
-// Forward tools/call — intercept and compress JSON responses
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: args } = request.params;
+      if (method === 'initialize') {
+        const requested =
+          typeof params?.protocolVersion === 'string' ? params.protocolVersion : '2025-06-18';
+        const protocolVersion = (SUPPORTED_PROTOCOLS as readonly string[]).includes(requested)
+          ? requested
+          : '2025-06-18';
+        sendJsonRpc({
+          id,
+          result: {
+            protocolVersion,
+            capabilities: {
+              tools: { listChanged: false },
+            },
+            serverInfo: {
+              name: SERVER_NAME,
+              version: SERVER_VERSION,
+            },
+          },
+        });
+        return;
+      }
 
-  const result = await client.callTool({
-    name,
-    arguments: args ?? {},
+      if (method === 'ping') {
+        sendJsonRpc({ id, result: {} });
+        return;
+      }
+
+      if (method === 'tools/list') {
+        sendJsonRpc({
+          id,
+          result: { tools: STANDALONE_TOOLS },
+        });
+        return;
+      }
+
+      if (method === 'tools/call') {
+        const toolName = typeof params?.name === 'string' ? params.name : '';
+        const toolArgs =
+          params?.arguments && typeof params.arguments === 'object'
+            ? (params.arguments as Record<string, unknown>)
+            : {};
+        const result = await handleStandaloneToolCall(toolName, toolArgs);
+        sendJsonRpc({ id, result });
+        return;
+      }
+
+      sendJsonRpc({
+        id,
+        error: { code: -32601, message: `Method not found: ${method ?? 'unknown'}` },
+      });
+    })();
+
+    inFlight.add(task);
+    void task.finally(() => inFlight.delete(task));
   });
 
-  const content = (result.content as Array<{ type: string; text?: string; data?: string; mimeType?: string }>)
-    .map((item) => {
-      // Only compress text content that looks like JSON
-      if (item.type === "text" && item.text) {
-        const trimmed = item.text.trim();
-        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-          try {
-            const parsed = JSON.parse(trimmed);
-            const compressed = XRON.stringify(parsed, { level: "auto" });
-            return {
-              type: "text" as const,
-              text: `${FORMAT_HINT}\n${compressed}`,
-            };
-          } catch {
-            // Not valid JSON — pass through unchanged
-            return item;
-          }
-        }
-      }
-      // Non-JSON text, images, resources — pass through unchanged
-      return item;
+  rl.on('close', () => {
+    void Promise.allSettled([...inFlight]).then(() => {
+      process.exit(0);
     });
+  });
+}
 
-  return {
-    content,
-    isError: result.isError,
-  };
-});
+function main(): void {
+  const argv = process.argv.slice(2);
+  const wrapIdx = argv.indexOf('--wrap');
+  const ownArgs = wrapIdx === -1 ? argv : argv.slice(0, wrapIdx);
 
-// ---------------------------------------------------------------------------
-// Start the proxy server on stdio
-// ---------------------------------------------------------------------------
+  if (ownArgs.includes('--version') || ownArgs.includes('-v')) {
+    console.log(SERVER_VERSION);
+    return;
+  }
 
-const serverTransport = new StdioServerTransport();
-await server.connect(serverTransport);
+  if (ownArgs.includes('--help') || ownArgs.includes('-h')) {
+    console.log(HELP_TEXT);
+    return;
+  }
+
+  if (wrapIdx !== -1) {
+    if (wrapIdx + 1 >= argv.length) {
+      console.error('Usage: xron-mcp --wrap <command> [args...]');
+      process.exit(1);
+    }
+    const minCompressSize = parseMinSize(ownArgs);
+    const upstreamCommand = argv[wrapIdx + 1];
+    const upstreamArgs = argv.slice(wrapIdx + 2);
+    startProxyServer(upstreamCommand, upstreamArgs, minCompressSize);
+    return;
+  }
+
+  startStandaloneServer();
+}
+
+main();

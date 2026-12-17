@@ -11,7 +11,11 @@
  * Savings: Each repeated value is replaced by 1-3 character reference ($0-$255).
  */
 
-import { DictionaryEntry } from '../types.js';
+import { CostModel, DictionaryEntry } from '../types.js';
+import {
+  estimateBpeStringTokens,
+  estimateDictRefBpeTokens,
+} from '../utils/token-counter.js';
 
 interface ValueFrequency {
   value: string;
@@ -31,8 +35,10 @@ export function buildDictionary(
     maxSize: number;
     minLength: number;
     minFrequency: number;
+    costModel?: CostModel;
   },
 ): DictionaryEntry[] {
+  const costModel: CostModel = options.costModel ?? 'chars';
   const frequencies = new Map<string, number>();
 
   // Collect all string value frequencies
@@ -46,21 +52,39 @@ export function buildDictionary(
     }
   }
 
-  // Sort by savings potential: (frequency × value_length) descending
-  // The idea: replacing "Engineering" (11 chars, ~2-3 tokens) appearing 50 times
-  // with "$0" (1 token) saves (2-3 - 1) × 50 = ~75-100 tokens.
+  // Sort by savings potential descending
   candidates.sort((a, b) => {
-    const savingsA = a.frequency * estimateTokenSavings(a.value);
-    const savingsB = b.frequency * estimateTokenSavings(b.value);
+    const savingsA =
+      costModel === 'tokens'
+        ? Math.max(0, estimateBpeStringTokens(a.value) - 2) * a.frequency
+        : a.frequency * estimateTokenSavings(a.value);
+    const savingsB =
+      costModel === 'tokens'
+        ? Math.max(0, estimateBpeStringTokens(b.value) - 2) * b.frequency
+        : b.frequency * estimateTokenSavings(b.value);
     return savingsB - savingsA;
   });
 
-  // Take top N entries — include if net token savings are positive
+  // Take top N entries — include if net savings are positive
   // Clamp to base-62 maximum (3906 entries)
   const effectiveMax = Math.min(options.maxSize, MAX_BASE62_ENTRIES);
   const entries: DictionaryEntry[] = [];
   for (let i = 0; i < Math.min(candidates.length, effectiveMax); i++) {
     const c = candidates[i];
+    if (costModel === 'tokens') {
+      const valCost = estimateBpeStringTokens(c.value);
+      const refCost = estimateDictRefBpeTokens(entries.length);
+      if (valCost > refCost && (valCost - refCost) * c.frequency > valCost + 1) {
+        entries.push({
+          value: c.value,
+          index: entries.length,
+          frequency: c.frequency,
+          savings: valCost - refCost,
+        });
+      }
+      continue;
+    }
+
     const savings = estimateTokenSavings(c.value);
     // Cost: 1 dictionary header entry (value listed once in @D)
     // Benefit: savings per occurrence × frequency

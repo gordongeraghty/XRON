@@ -1,4 +1,4 @@
-name: Publish npm packages
+name: Publish npm packages & MCP Registry
 
 on:
   release:
@@ -13,18 +13,32 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '24'
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
       - run: npm ci
       - run: npm run build
       - run: npm test
 
-      - name: Publish changed packages
+      - name: Verify server.json and package.json version parity
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const mcpPkg = JSON.parse(fs.readFileSync('packages/mcp/package.json', 'utf8'));
+            const srv = JSON.parse(fs.readFileSync('server.json', 'utf8'));
+            if (srv.version !== mcpPkg.version || srv.packages?.[0]?.version !== mcpPkg.version) {
+              throw new Error('Version mismatch between server.json and packages/mcp/package.json');
+            }
+            if (srv.name !== mcpPkg.mcpName) {
+              throw new Error('mcpName mismatch between server.json and packages/mcp/package.json');
+            }
+          "
+
+      - name: Publish changed packages with npm provenance
         run: |
           publish_if_new() {
             local dir="$1"
@@ -35,9 +49,20 @@ jobs:
               echo "$name@$version already on npm, skipping"
             else
               echo "publishing $name@$version"
-              npm publish --workspace "$dir"
+              npm publish --workspace "$dir" --provenance --access public
             fi
           }
           publish_if_new packages/format
           publish_if_new packages/cli
           publish_if_new packages/mcp
+          publish_if_new packages/integrations/langchain
+          publish_if_new packages/integrations/llamaindex
+          publish_if_new packages/integrations/vercel
+
+      - name: Publish to Official MCP Registry via GitHub OIDC
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.34/mcp-publisher_linux_amd64.tar.gz" -o /tmp/mcp-publisher.tar.gz
+          echo "30151c42b54148b753b35822aad96b3c408455adbd253a88a41acf94b00a8692  /tmp/mcp-publisher.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/mcp-publisher.tar.gz -C /tmp mcp-publisher
+          /tmp/mcp-publisher login github-oidc
+          /tmp/mcp-publisher publish

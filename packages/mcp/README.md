@@ -1,30 +1,40 @@
-# xron-mcp: Model Context Protocol (MCP) Compression Proxy
+# xron-mcp: Zero-Dependency Dual-Mode MCP Server & Proxy
 
-A lightweight MCP middleware that wraps any existing MCP server and automatically compresses JSON tool responses using XRON before they reach the LLM. This reduces token consumption by 60-80% for data-heavy tool outputs like BigQuery queries or Google Ads API results.
+`xron-mcp` (`v0.3.0`) has **zero third-party runtime dependencies** (only `xron-format` and Node.js 20+ built-ins) and runs in two modes over `stdio`:
+
+1. **Standalone Mode (`npx -y xron-mcp`):** Exposes read-only annotated tools (`xron_compress`, `xron_decompress`, `xron_analyze`) for Claude Code, Cursor, Antigravity, VS Code Copilot, OpenCode, Glama, and the Official MCP Registry.
+2. **Proxy Wrap Mode (`npx -y xron-mcp --wrap <cmd> [args...]`):** Wraps any upstream `stdio` MCP server (BigQuery, Postgres, Google Ads, analytics) and losslessly compresses JSON tool replies to keep them underneath 8-10 KiB IDE inline spill limits.
 
 ## Features
-- **Stateless Proxy:** Intercepts `tools/call` and `tools/list` transparently.
-- **Auto-Compression:** Detects JSON text in tool responses and applies XRON's optimal compression.
-- **LLM-Friendly:** Adds a format hint to help the model interpret the compressed data.
-- **No Configuration:** Wraps standard MCP servers with a simple `--wrap` command.
 
-## Installation
+- **Zero Transitive CVEs:** Pure Node.js `stdio` JSON-RPC 2.0 (no `@modelcontextprotocol/sdk` or Express/HTTP dependencies).
+- **Small-Payload & Error Guards:** Skips `isError: true` replies and payloads below `minCompressSize` (default `150` bytes via `--min-size` or `XRON_MIN_COMPRESS_SIZE`), never inflating `{"a":1}` with a format hint.
+- **Workspace Path Airlock:** `file_path` inputs in `xron_compress` and `xron_analyze` reject `..` and symlink escapes outside `process.cwd()`.
+- **Host Inline Ceiling Reporting:** `xron_analyze` checks whether compressed output fits inside VS Code Copilot (`7,800 B`) and Antigravity/Codex (`8,800 B`) inline limits.
 
-```bash
-npm install -g xron-mcp
+## Configuration
+
+### Standalone Mode
+
+```json
+{
+  "mcpServers": {
+    "xron-mcp": {
+      "command": "npx",
+      "args": ["-y", "xron-mcp@latest"]
+    }
+  }
+}
 ```
 
-## Usage in `mcp_config.json`
-
-Wrap any existing MCP server using `xron-mcp --wrap`:
+### Proxy Wrap Mode (`--wrap`)
 
 ```json
 {
   "mcpServers": {
     "bigquery-compressed": {
-      "defer_loading": true,
-      "command": "xron-mcp",
-      "args": ["--wrap", "npx", "-y", "@ergut/mcp-bigquery-server"],
+      "command": "npx",
+      "args": ["-y", "xron-mcp@latest", "--wrap", "npx", "-y", "@ergut/mcp-bigquery-server"],
       "env": {
         "GOOGLE_CLOUD_PROJECT": "your-project-id"
       }
@@ -33,15 +43,6 @@ Wrap any existing MCP server using `xron-mcp --wrap`:
 }
 ```
 
-## How It Works
-
-1. **LLM/Agent** calls a tool through `xron-mcp`.
-2. `xron-mcp` forwards the call to the **Upstream MCP Server**.
-3. The server returns its response.
-4. `xron-mcp` scans the response content:
-   - If it's **plain text/JSON**, it applies `XRON.stringify(data, { level: 'auto' })`.
-   - If it's an **image/binary**, it passes it through unchanged.
-5. The compressed response is returned to the LLM, saving 60-80% on the response's context window tax.
-
 ## License
+
 MIT

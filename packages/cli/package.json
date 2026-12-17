@@ -1,16 +1,33 @@
 {
   "name": "xron-cli",
-  "version": "0.3.0",
+  "version": "0.4.0",
+  "description": "Pipe-friendly CLI for XRON lossless JSON compression, decompression, and token analysis",
+  "homepage": "https://gordongeraghty.github.io/XRON/",
+  "author": "Gordon Geraghty (https://gordongeraghty.com)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gordongeraghty/XRON",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "bin": {
     "xron": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
   },
   "scripts": {
     "build": "tsup",
     "test": "vitest run"
   },
   "dependencies": {
-    "xron-format": "^0.4.0"
+    "xron-format": "^0.5.0"
   },
   "devDependencies": {
     "tsup": "^8.0.0",

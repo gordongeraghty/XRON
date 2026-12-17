@@ -1,12 +1,30 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { XRON } from 'xron-format';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { XRON, XronLevelOrAuto } from 'xron-format';
 
-const USAGE = `xron-cli v0.2.0 — XRON compression for files and pipes
+function getCliVersion(): string {
+  try {
+    const pkgPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../package.json',
+    );
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { version?: string };
+    return pkg.version ?? '0.4.0';
+  } catch {
+    return '0.4.0';
+  }
+}
+
+const CLI_VERSION = getCliVersion();
+
+const USAGE = `xron-cli v${CLI_VERSION} - XRON compression for files and pipes
 
 Usage:
-  xron compress   [file.json]  [-o <output>]   Compress JSON to XRON
+  xron compress   [file.json]  [-o <output>] [--level <1|2|3|auto>] [--min-size <bytes>]
   xron decompress [file.xron]  [-o <output>]   Decompress XRON to JSON
-  xron analyze    [file.json]                   Show compression metrics
+  xron analyze    [file.json]  [--exact-tokens] Show compression metrics
+  xron --version                                Show version
   xron --help                                   Show this help
 
 When no file is given, reads from stdin. Pipe-friendly:
@@ -15,13 +33,33 @@ When no file is given, reads from stdin. Pipe-friendly:
   cat data.xron | xron decompress
 
 Options:
-  -o, --output <file>   Write to file instead of stdout
-  --exact-tokens        Use tiktoken for exact token counts (analyze only)
-  --help                Show help`;
+  -o, --output <file>     Write to file instead of stdout
+  --level <1|2|3|auto>    Compression level (default: auto)
+  --min-size <bytes>      Minimum JSON bytes before compressing in auto mode (default: 0)
+  --exact-tokens          Require exact BPE token counting (gpt-tokenizer or tiktoken)
+  -v, --version           Show version
+  -h, --help              Show help`;
 
 function die(msg: string): never {
   console.error(`Error: ${msg}`);
   process.exit(1);
+}
+
+function parseLevel(raw: string | undefined): XronLevelOrAuto {
+  if (!raw || raw === 'auto') return 'auto';
+  if (raw === '1') return 1;
+  if (raw === '2') return 2;
+  if (raw === '3') return 3;
+  die(`Invalid --level '${raw}'. Expected 1, 2, 3, or auto.`);
+}
+
+function parseMinSize(raw: string | undefined): number {
+  if (raw === undefined) return 0;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) {
+    die(`Invalid --min-size '${raw}'. Expected a non-negative integer.`);
+  }
+  return n;
 }
 
 function parseArgs(argv: string[]) {
@@ -30,18 +68,24 @@ function parseArgs(argv: string[]) {
   let file: string | undefined;
   let output: string | undefined;
   let exactTokens = false;
+  let level: XronLevelOrAuto = 'auto';
+  let minSize = 0;
 
   for (let i = 1; i < args.length; i++) {
     if (args[i] === '-o' || args[i] === '--output') {
       output = args[++i];
     } else if (args[i] === '--exact-tokens') {
       exactTokens = true;
+    } else if (args[i] === '--level') {
+      level = parseLevel(args[++i]);
+    } else if (args[i] === '--min-size') {
+      minSize = parseMinSize(args[++i]);
     } else if (!args[i].startsWith('-')) {
       file = args[i];
     }
   }
 
-  return { command, file, output, exactTokens };
+  return { command, file, output, exactTokens, level, minSize };
 }
 
 /**
@@ -55,7 +99,7 @@ async function readInput(file: string | undefined): Promise<string> {
 
   // Read from stdin
   if (process.stdin.isTTY) {
-    die('No file argument and no data piped to stdin. Run \'xron --help\' for usage.');
+    die("No file argument and no data piped to stdin. Run 'xron --help' for usage.");
   }
 
   return new Promise<string>((resolve, reject) => {
@@ -75,7 +119,12 @@ function emit(text: string, output: string | undefined) {
   }
 }
 
-async function compress(file: string | undefined, output: string | undefined) {
+async function compress(
+  file: string | undefined,
+  output: string | undefined,
+  level: XronLevelOrAuto,
+  minSize: number,
+) {
   const raw = await readInput(file);
   let data: unknown;
   try {
@@ -83,7 +132,7 @@ async function compress(file: string | undefined, output: string | undefined) {
   } catch {
     die(`Failed to parse JSON from ${file ?? 'stdin'}`);
   }
-  const compressed = XRON.stringify(data, { level: 'auto' });
+  const compressed = XRON.stringify(data, { level, minCompressSize: minSize });
   emit(compressed, output);
 }
 
@@ -103,39 +152,41 @@ async function analyzeFile(file: string | undefined, exactTokens = false) {
     die(`Failed to parse JSON from ${file ?? 'stdin'}`);
   }
 
-  const stats = await XRON.analyze(data);
+  const stats = await XRON.analyze(data, { level: 'auto' });
   const jsonSize = Buffer.byteLength(raw, 'utf-8');
   const xronSize = Buffer.byteLength(XRON.stringify(data, { level: 'auto' }), 'utf-8');
+  const tokenMode = stats.tokenMode ?? 'estimated';
 
-  // If --exact-tokens requested, try to get exact counts via tiktoken
-  let tokenMode = 'estimated';
-  if (exactTokens) {
-    try {
-      const tiktoken = await import('tiktoken');
-      tokenMode = 'exact (tiktoken)';
-      // Token counts in stats are already the best available from XRON.analyze
-    } catch {
-      console.error('Warning: tiktoken not installed. Using heuristic estimation.');
-      console.error('Install tiktoken for exact counts: npm install tiktoken');
-    }
+  if (exactTokens && tokenMode !== 'exact') {
+    console.error(
+      'Warning: Neither gpt-tokenizer nor tiktoken is installed. Reporting estimated BPE counts.',
+    );
+    console.error('Install gpt-tokenizer or tiktoken for exact counts: npm install gpt-tokenizer');
   }
 
   const label = file && file !== '-' ? file : 'stdin';
   console.log(`File:            ${label}`);
   console.log(`JSON size:       ${jsonSize} bytes`);
   console.log(`XRON size:       ${xronSize} bytes`);
-  console.log(`Byte reduction:  ${Math.round((1 - xronSize / jsonSize) * 100)}%`);
+  console.log(`Byte reduction:  ${jsonSize > 0 ? Math.round((1 - xronSize / jsonSize) * 100) : 0}%`);
   console.log(`Input tokens:    ${stats.inputTokens} (${tokenMode})`);
   console.log(`Output tokens:   ${stats.outputTokens} (${tokenMode})`);
   console.log(`Token reduction: ${stats.reduction}%`);
   console.log(`Schemas:         ${stats.schemas}`);
   console.log(`Dict entries:    ${stats.dictEntries}`);
   console.log(`Delta columns:   ${stats.deltaColumns}`);
-  console.log(`Breakdown:       L1=${stats.breakdown.level1Tokens} L2=${stats.breakdown.level2Tokens} L3=${stats.breakdown.level3Tokens}`);
+  console.log(
+    `Breakdown:       L1=${stats.breakdown.level1Tokens} L2=${stats.breakdown.level2Tokens} L3=${stats.breakdown.level3Tokens}`,
+  );
 }
 
 async function main() {
-  const { command, file, output, exactTokens } = parseArgs(process.argv);
+  const { command, file, output, exactTokens, level, minSize } = parseArgs(process.argv);
+
+  if (command === '--version' || command === '-v') {
+    console.log(CLI_VERSION);
+    return;
+  }
 
   if (!command || command === '--help' || command === '-h') {
     console.log(USAGE);
@@ -144,7 +195,7 @@ async function main() {
 
   switch (command) {
     case 'compress':
-      await compress(file, output);
+      await compress(file, output, level, minSize);
       break;
     case 'decompress':
       await decompress(file, output);

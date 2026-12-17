@@ -1,0 +1,27 @@
+{
+  "name": "xron",
+  "version": "0.3.0",
+  "description": "Lossless JSON-to-XRON token compression MCP server, upstream --wrap proxy, and structured-data compression skill for Claude Code.",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "xron",
+    "token-compression",
+    "json",
+    "serialization",
+    "lossless",
+    "context-window"
+  ],
+  "mcpServers": {
+    "xron-mcp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "xron-mcp@latest"
+      ]
+    }
+  },
+  "skills": [
+    "packages/skill/SKILL.md"
+  ]
+}

@@ -1,5 +1,20 @@
 # Changelog
 
+## xron-format 0.5.0 / xron-mcp 0.3.0 / xron-cli 0.4.0
+
+### Added
+- **Zero-dependency BPE token-cost model (`costModel: 'tokens' | 'chars'`):** `level: 'auto'` now scores levels 1, 2, and 3 under BPE token awareness across `@D`, `@X`, and `@P`, preventing net-negative substitutions on 1-token words and short integers while preserving `costModel: 'chars'` compatibility for fixed-level callers.
+- **Exact tokeniser mode reporting in `XRON.analyze()`:** Dynamically attempts `gpt-tokenizer` (`o200k_base` / `cl100k_base`) and `tiktoken`, returning `tokenMode: 'exact' | 'estimated'`.
+- **Zero-dep dual-mode `xron-mcp v0.3.0`:** Replaced `@modelcontextprotocol/sdk` with pure Node.js 20+ `stdio` JSON-RPC 2.0 (zero third-party runtime dependencies). Supports Standalone Mode (`xron_compress`, `xron_decompress`, `xron_analyze` with read-only annotations and workspace path-traversal airlock) and `--wrap` Proxy Mode (`minCompressSize: 150`, `isError` pass-through, no `FORMAT_HINT` on small or raw-JSON fallbacks).
+- **Ecosystem manifests & discovery:** Added `server.json` (`io.github.gordongeraghty/xron-mcp`), `glama.json`, root `Dockerfile`, `.claude-plugin/*`, `plugin.json`, `mcp_config.json`, `llms.txt`, `robots.txt` (`Allow: /`), and GitHub Pages deployment for `site/`.
+
+### Fixed
+- `XRON.stringify(data, { level: 'auto', minCompressSize })` now enforces `minCompressSize` when JSON fallback is lossless (`!containsBigInt(data)`).
+- `XRON.analyze()` now parses `@D:` quoted commas via `parseDictHeader()` and `@X:` delta columns via `parseDeltaColumnsHeader()`.
+- `xron-cli` now reads its version dynamically from `package.json`, adds `--level` and `--min-size`, and reports `exact` vs `estimated` token modes honestly.
+- `SECURITY.md` default `maxDepth` aligned to `64`.
+- Cleared all 21 `npm audit` vulnerabilities across root and `site/`.
+
 ## xron-format 0.4.0
 
 Fixes thirty-three silent data-corruption bugs. Every one returned wrong data

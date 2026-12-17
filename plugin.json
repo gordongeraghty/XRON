@@ -1,0 +1,13 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "xron",
+  "displayName": "XRON Token Compressor",
+  "version": "0.3.0",
+  "logo": "site/favicon.svg",
+  "description": "Lossless JSON-to-XRON token compression MCP server, --wrap proxy for data-heavy MCP tools, and XRON compression skill.",
+  "suggestedPrompts": [
+    "Run xron_analyze on a large JSON fixture to check BPE token savings and inline host byte thresholds",
+    "Use xron_compress to pack a workspace JSON dataset losslessly with CRC32 integrity verification",
+    "Wrap a noisy database or analytics MCP server with xron-mcp --wrap so 30 KB replies fit under 8 KB inline"
+  ]
+}

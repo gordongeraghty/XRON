@@ -1,0 +1,17 @@
+# XRON (Extensible Reduced Object Notation)
+
+> Lossless data serialisation format and zero-dependency MCP compression proxy (`xron-mcp`) that cuts JSON LLM token usage by up to 80% while preserving exact `XRON.parse(XRON.stringify(data))` round-trip identity (verified by CRC32 `@C` checksums, `@N` cardinality guards, and 36,000+ adversarial fuzz round-trips).
+
+## Packages
+- `xron-format` (`npm install xron-format`): Zero-dependency TypeScript/JavaScript encoder and decoder (ESM + CJS + `.d.ts`, BigInt-safe, BPE token-aware `level: 'auto'`).
+- `xron-mcp` (`npx -y xron-mcp`): Dual-mode stdio Model Context Protocol server and `--wrap` compression middleware that keeps multi-hundred-row BigQuery, Postgres, and Ads JSON replies underneath 8-10 KiB IDE inline spill limits.
+- `xron-cli` (`npx -y xron-cli`): Pipe-friendly CLI (`compress`, `decompress`, `analyze --exact-tokens`).
+- Ecosystem Adapters: `xron-langchain`, `xron-llamaindex`, `xron-vercel`.
+
+## Core Documentation
+- [Interactive Playground & Format Inspector](https://gordongeraghty.github.io/XRON/): Live `o200k_base` token comparison across JSON, YAML, TOON, TRON, and XRON Levels 1-3 + Auto.
+- [GitHub Repository & Quick Start](https://github.com/gordongeraghty/XRON): API reference, payload-size thresholds, and MCP host configuration.
+- [Format Specification](https://github.com/gordongeraghty/XRON/blob/master/FORMAT_SPEC.md): Wire grammar for `@v`, `@C`, `@S`, `@D`, `@T`, `@P`, `@X`, `@N`, and `@A`.
+- [Benchmarks & Token Floor Study](https://github.com/gordongeraghty/XRON/blob/master/BENCHMARKS.md): Measured `o200k_base` token reductions by payload shape.
+- [Lossless Verification Record](https://github.com/gordongeraghty/XRON/blob/master/docs/VERIFICATION.md): Property corpus, independent fuzz audits, and reproduction commands.
+- [Author Write-Up](https://gordongeraghty.com/work/xron): Engineering rationale, honest negative cases, and interactive trade-off analysis.

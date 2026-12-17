@@ -1,9 +1,27 @@
 {
   "name": "xron-mcp",
-  "version": "0.2.1",
+  "version": "0.3.0",
+  "mcpName": "io.github.gordongeraghty/xron-mcp",
+  "description": "Zero-dependency dual-mode MCP server and --wrap compression proxy for lossless JSON token reduction",
+  "homepage": "https://gordongeraghty.github.io/XRON/",
+  "author": "Gordon Geraghty (https://gordongeraghty.com)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gordongeraghty/XRON",
+    "directory": "packages/mcp"
+  },
   "type": "module",
   "bin": {
     "xron-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
   },
   "scripts": {
     "build": "tsup",
@@ -11,8 +29,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "xron-format": "^0.4.0",
-    "@modelcontextprotocol/sdk": "^1.0.0"
+    "xron-format": "^0.5.0"
   },
   "devDependencies": {
     "tsup": "^8.0.0",

@@ -69,7 +69,7 @@ Create `packages/xron/package.json`:
 ```json
 {
   "name": "@ai-sdk/xron",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "XRON compression middleware for Vercel AI SDK — 60-80% token reduction",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -78,7 +78,7 @@ Create `packages/xron/package.json`:
     "test": "vitest run"
   },
   "dependencies": {
-    "xron-format": ">=0.2.0"
+    "xron-format": "^0.5.0"
   },
   "peerDependencies": {
     "ai": ">=3.0.0"
