@@ -39,10 +39,10 @@ export default function McpConfig() {
   const [copiedConfig, setCopiedConfig] = useState(false)
   const [copiedDoctor, setCopiedDoctor] = useState(false)
 
-  const serverName = mode === 'standalone' ? 'xron-mcp' : `${preset}-compressed`
+  const serverName = mode === 'standalone' ? 'xron' : `${preset}-compressed`
 
   const mcpArgs = useMemo(() => {
-    const base = ['-y', 'xron-mcp@latest']
+    const base = ['-y', 'xron-format@latest']
     if (mode === 'standalone') return base
     const extraMin = minSize !== 150 ? ['--min-size', String(minSize)] : []
     return [...base, ...extraMin, '--wrap', ...UPSTREAM_PRESETS[preset].cmd]
@@ -107,7 +107,7 @@ export default function McpConfig() {
           MCP Config Builder
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          Generate a zero-dependency <code className="font-mono text-[#ff6600]">xron-mcp</code> config for Standalone tools or <code className="font-mono text-[#ff6600]">--wrap</code> proxy mode to stay underneath 8-10 KiB IDE inline limits.
+          Generate a zero-dependency <code className="font-mono text-[#ff6600]">xron-format</code> MCP config for Standalone tools or <code className="font-mono text-[#ff6600]">--wrap</code> proxy mode to stay underneath 8-10 KiB IDE inline limits.
         </p>
       </div>
 
@@ -246,10 +246,10 @@ export default function McpConfig() {
         </div>
         <div className="flex items-center gap-2">
           <code className="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800 text-xs font-mono text-gray-800 dark:text-gray-200">
-            npx -y xron-mcp@latest doctor
+            npx -y xron-format@latest doctor
           </code>
           <button
-            onClick={() => copyText('npx -y xron-mcp@latest doctor', setCopiedDoctor)}
+            onClick={() => copyText('npx -y xron-format@latest doctor', setCopiedDoctor)}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-600 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white transition-colors"
           >
             {copiedDoctor ? 'Copied!' : 'Copy'}

@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.gordongeraghty/xron-mcp",
-  "title": "XRON MCP Compression Server & Proxy",
-  "description": "Zero-dependency lossless JSON-to-XRON token compressor and MCP --wrap proxy cutting tool context up to 80%.",
-  "version": "0.3.0",
+  "name": "io.github.gordongeraghty/xron",
+  "title": "XRON Compression Engine, CLI & MCP Proxy",
+  "description": "Zero-dependency lossless JSON-to-XRON token compressor and dual-mode stdio MCP --wrap proxy cutting tool context up to 80%.",
+  "version": "0.6.0",
   "repository": {
     "url": "https://github.com/gordongeraghty/XRON",
     "source": "github"
@@ -11,8 +11,8 @@
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "xron-mcp",
-      "version": "0.3.0",
+      "identifier": "xron-format",
+      "version": "0.6.0",
       "transport": {
         "type": "stdio"
       }

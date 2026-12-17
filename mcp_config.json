@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "xron-mcp": {
+    "xron": {
       "command": "npx",
       "args": [
         "-y",
-        "xron-mcp@latest"
+        "xron-format@latest"
       ]
     }
   }

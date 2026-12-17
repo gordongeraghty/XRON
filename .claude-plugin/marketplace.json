@@ -8,8 +8,8 @@
     {
       "name": "xron",
       "source": ".",
-      "description": "Lossless JSON token compression MCP server, --wrap proxy, and agent skill cutting structured tool outputs up to 80%.",
-      "version": "0.3.0"
+      "description": "Zero-dependency lossless JSON token compression MCP server, --wrap proxy, CLI, and agent skill cutting structured tool outputs up to 80%.",
+      "version": "0.6.0"
     }
   ]
 }

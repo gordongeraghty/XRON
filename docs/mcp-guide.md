@@ -2,7 +2,7 @@
 
 `xron-mcp` (`v0.3.0`) has zero third-party runtime dependencies and runs in two `stdio` modes:
 
-## 1. Standalone Mode (`npx -y xron-mcp@latest`)
+## 1. Standalone Mode (`npx -y xron-format@latest`)
 
 Exposes three read-only annotated tools (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`):
 
@@ -23,7 +23,7 @@ Wrap any upstream `stdio` MCP server without modifying its source code:
   "mcpServers": {
     "bigquery-compressed": {
       "command": "npx",
-      "args": ["-y", "xron-mcp@latest", "--wrap", "npx", "-y", "@ergut/mcp-bigquery-server"],
+      "args": ["-y", "xron-format@latest", "--wrap", "npx", "-y", "@ergut/mcp-bigquery-server"],
       "env": {
         "GOOGLE_CLOUD_PROJECT": "your-project-id"
       }
@@ -42,7 +42,7 @@ Wrap any upstream `stdio` MCP server without modifying its source code:
 ## 3. Self-Test (`doctor`)
 
 ```bash
-npx -y xron-mcp@latest doctor
+npx -y xron-format@latest doctor
 ```
 
 Verifies lossless round-trip with `strictValidation: true`, small-payload pass-through (`{"a":1}`), and workspace path-traversal rejection.

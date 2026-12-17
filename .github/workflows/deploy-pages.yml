@@ -5,7 +5,9 @@ on:
     branches: [master]
     paths:
       - 'site/**'
-      - 'packages/format/**'
+      - 'src/**'
+      - 'package.json'
+      - 'tsup.config.ts'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch: {}
 
@@ -28,7 +30,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run build --workspace=packages/format
+      - run: npm run build
       - run: npm ci --prefix site
       - run: npm run build --prefix site
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5

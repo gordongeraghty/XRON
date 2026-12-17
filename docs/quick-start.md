@@ -22,9 +22,9 @@ const restored = XRON.parse(encoded, { strictValidation: true });
 ## 2. CLI (`xron-cli`)
 
 ```bash
-npx xron-cli compress data.json --level auto --min-size 150 -o data.xron
-npx xron-cli decompress data.xron -o restored.json
-npx xron-cli analyze data.json --exact-tokens
+npx -y xron-format@latest compress data.json --level auto --min-size 150 -o data.xron
+npx -y xron-format@latest decompress data.xron -o restored.json
+npx -y xron-format@latest analyze data.json --exact-tokens
 ```
 
 ## 3. MCP Server & `--wrap` Proxy (`xron-mcp`)
@@ -32,7 +32,7 @@ npx xron-cli analyze data.json --exact-tokens
 Run the 15-second self-test first:
 
 ```bash
-npx -y xron-mcp@latest doctor
+npx -y xron-format@latest doctor
 ```
 
 Look for `ok=true | PASS` at the top of the output.
@@ -42,9 +42,9 @@ Look for `ok=true | PASS` at the top of the output.
 ```json
 {
   "mcpServers": {
-    "xron-mcp": {
+    "xron": {
       "command": "npx",
-      "args": ["-y", "xron-mcp@latest"]
+      "args": ["-y", "xron-format@latest"]
     }
   }
 }
@@ -53,7 +53,7 @@ Look for `ok=true | PASS` at the top of the output.
 ### Claude Code
 
 ```bash
-claude mcp add xron-mcp -- npx -y xron-mcp@latest
+claude mcp add xron -- npx -y xron-format@latest
 ```
 
 Or install the full plugin and skill via the Claude Code Marketplace:
@@ -65,9 +65,9 @@ Or install the full plugin and skill via the Claude Code Marketplace:
 ### Codex (`~/.codex/config.toml`)
 
 ```toml
-[mcp_servers.xron-mcp]
+[mcp_servers.xron]
 command = "npx"
-args = ["-y", "xron-mcp@latest"]
+args = ["-y", "xron-format@latest"]
 ```
 
 ### OpenCode (`opencode.jsonc`)
@@ -76,9 +76,9 @@ args = ["-y", "xron-mcp@latest"]
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "xron-mcp": {
+    "xron": {
       "type": "local",
-      "command": ["npx", "-y", "xron-mcp@latest"],
+      "command": ["npx", "-y", "xron-format@latest"],
       "enabled": true,
       "environment": {}
     }

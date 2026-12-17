@@ -1,5 +1,11 @@
 # Changelog
 
+## xron-format 0.6.0 (Unified Single Package)
+
+### Changed
+- **Consolidated 6 workspace packages into 1 zero-dependency package (`xron-format`):** Merged core format, CLI (`xron`), dual-mode MCP server & `--wrap` proxy (`xron-mcp` / `npx -y xron-format@latest`), agent skill (`skills/xron/SKILL.md`), and framework integrations (`xron-format/langchain`, `xron-format/llamaindex`, `xron-format/vercel`) into a single root package with `"dependencies": {}`.
+- **Playground upgraded to `v0.6.0`:** Added 120-row BigQuery/Ads MCP Spill Demo preset, updated `Spec` page with `@C`/`@X`/`@T`/`@P`/`~` and subpath imports, and updated `/mcp-config` builder to emit unified `npx -y xron-format@latest` configs.
+
 ## xron-format 0.5.0 / xron-mcp 0.3.0 / xron-cli 0.4.0
 
 ### Added

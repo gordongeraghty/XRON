@@ -1,4 +1,4 @@
-name: Publish npm packages & MCP Registry
+name: Publish npm package & MCP Registry
 
 on:
   release:
@@ -23,41 +23,31 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - run: npm run doctor
 
       - name: Verify server.json and package.json version parity
         run: |
           node -e "
             const fs = require('node:fs');
-            const mcpPkg = JSON.parse(fs.readFileSync('packages/mcp/package.json', 'utf8'));
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
             const srv = JSON.parse(fs.readFileSync('server.json', 'utf8'));
-            if (srv.version !== mcpPkg.version || srv.packages?.[0]?.version !== mcpPkg.version) {
-              throw new Error('Version mismatch between server.json and packages/mcp/package.json');
+            if (srv.version !== pkg.version || srv.packages?.[0]?.version !== pkg.version) {
+              throw new Error('Version mismatch between server.json and package.json');
             }
-            if (srv.name !== mcpPkg.mcpName) {
-              throw new Error('mcpName mismatch between server.json and packages/mcp/package.json');
+            if (srv.name !== pkg.mcpName) {
+              throw new Error('mcpName mismatch between server.json and package.json');
             }
           "
 
-      - name: Publish changed packages with npm provenance
+      - name: Publish xron-format with npm provenance
         run: |
-          publish_if_new() {
-            local dir="$1"
-            local name version
-            name=$(node -p "require('./$dir/package.json').name")
-            version=$(node -p "require('./$dir/package.json').version")
-            if npm view "$name@$version" version >/dev/null 2>&1; then
-              echo "$name@$version already on npm, skipping"
-            else
-              echo "publishing $name@$version"
-              npm publish --workspace "$dir" --provenance --access public
-            fi
-          }
-          publish_if_new packages/format
-          publish_if_new packages/cli
-          publish_if_new packages/mcp
-          publish_if_new packages/integrations/langchain
-          publish_if_new packages/integrations/llamaindex
-          publish_if_new packages/integrations/vercel
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "$NAME@$VERSION already on npm, skipping"
+          else
+            npm publish --provenance --access public
+          fi
 
       - name: Publish to Official MCP Registry via GitHub OIDC
         run: |

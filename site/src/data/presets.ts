@@ -12,6 +12,28 @@ export const PRESETS: Preset[] = [
   // HIGH COMPRESSION — these demonstrate 65-80%+ reduction
   // ──────────────────────────────────────────────────────────────────────────
   {
+    id: 'mcp-ads-120',
+    name: '120-Row BigQuery / Ads MCP Reply (8-10 KiB Spill Demo)',
+    description: '120 campaign reporting rows (~33.5 KB pretty JSON) that spill to disk in VS Code Copilot (8 KiB) and Codex/Antigravity (10 KiB). XRON compresses it under 5 KB inline in 1 turn.',
+    tag: 'Beats 8-10 KiB MCP cliff',
+    data: () => {
+      const campaigns = ['AU_Brand_Exact', 'AU_PMax_HighMargin', 'NZ_Search_Generic']
+      const statuses = ['ENABLED', 'ENABLED', 'ENABLED', 'PAUSED']
+      return Array.from({ length: 120 }, (_, i) => ({
+        date: `2026-12-${String((i % 28) + 1).padStart(2, '0')}`,
+        account_id: 2048192004,
+        campaign: campaigns[i % campaigns.length],
+        channel: 'SEARCH',
+        currency: 'AUD',
+        status: statuses[i % statuses.length],
+        impressions: 1200 + i * 25,
+        clicks: 45 + (i % 15),
+        cost_aud: Number((18.5 + (i % 10) * 1.25).toFixed(2)),
+        conversions: i % 4,
+      }))
+    },
+  },
+  {
     id: 'employees-500',
     name: '500 Employees (High Compression)',
     description: '500 uniform rows with sequential IDs, repeated departments, booleans, and dates. Exercises every compression layer — schema, dictionary, delta, type compaction.',

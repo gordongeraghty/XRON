@@ -8,21 +8,23 @@ function readJson(relPath: string): any {
   return JSON.parse(fs.readFileSync(path.join(ROOT, relPath), 'utf8'));
 }
 
-describe('Repository & Ecosystem Manifest Contracts', () => {
-  it('locks version parity across xron-mcp, server.json, plugin.json, and Claude Marketplace', () => {
-    const mcpPkg = readJson('packages/mcp/package.json');
+describe('Unified Package & Ecosystem Manifest Contracts', () => {
+  it('locks single-package zero-dep structure and version parity across all manifests', () => {
+    const pkg = readJson('package.json');
     const serverJson = readJson('server.json');
     const pluginJson = readJson('plugin.json');
     const claudePlugin = readJson('.claude-plugin/plugin.json');
     const claudeMarket = readJson('.claude-plugin/marketplace.json');
 
-    expect(mcpPkg.dependencies).toEqual({ 'xron-format': '^0.5.0' });
-    expect(serverJson.name).toBe(mcpPkg.mcpName);
-    expect(serverJson.version).toBe(mcpPkg.version);
-    expect(serverJson.packages[0].version).toBe(mcpPkg.version);
-    expect(pluginJson.version).toBe(mcpPkg.version);
-    expect(claudePlugin.version).toBe(mcpPkg.version);
-    expect(claudeMarket.plugins[0].version).toBe(mcpPkg.version);
+    expect(pkg.name).toBe('xron-format');
+    expect(pkg.dependencies).toEqual({});
+    expect(serverJson.name).toBe(pkg.mcpName);
+    expect(serverJson.version).toBe(pkg.version);
+    expect(serverJson.packages[0].identifier).toBe(pkg.name);
+    expect(serverJson.packages[0].version).toBe(pkg.version);
+    expect(pluginJson.version).toBe(pkg.version);
+    expect(claudePlugin.version).toBe(pkg.version);
+    expect(claudeMarket.plugins[0].version).toBe(pkg.version);
   });
 
   it('unblocks search & AI crawlers and removes legacy llm.txt block', () => {
@@ -40,8 +42,7 @@ describe('Repository & Ecosystem Manifest Contracts', () => {
 
   it('verifies Dockerfile entrypoint and README hygiene', () => {
     const dockerfile = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
-    expect(dockerfile).toContain('packages/mcp/dist');
-    expect(dockerfile).toContain('ENTRYPOINT ["node", "dist/index.js"]');
+    expect(dockerfile).toContain('ENTRYPOINT ["node", "dist/mcp.js"]');
 
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
     expect(readme).not.toContain('site-three-puce-75.vercel.app');
