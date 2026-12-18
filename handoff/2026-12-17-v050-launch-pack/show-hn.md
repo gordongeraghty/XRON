@@ -15,9 +15,9 @@ Two things bothered me about existing compact LLM formats (like TOON and TRON) w
 
 2. Character savings vs actual BPE tokens: Shrinking characters can actually increase GPT/Claude tokens. Under o200k_base, "Sales" is 1 token while "$0" is 2 tokens, and "245" is 1 token while "+1" is 2 tokens. In v0.5.0, auto mode uses a zero-dependency BPE token cost model across dictionary (@D), substring (@P), and delta (@X) layers, and returns raw JSON whenever XRON headers would not save tokens.
 
-The repo ships two zero-third-party-dependency tools:
-- xron-format: npm library (ESM/CJS, TypeScript, CRC32 @C checksums, @N row guards).
-- xron-mcp: stdio MCP server and `--wrap <cmd>` proxy that compresses JSON responses from any existing MCP server before they hit the model (shrinking a 33.5 KB / 120-row query to 4.79 KB so it also stays under VS Code Copilot's 8 KB and Codex/Antigravity's 10 KB disk-spill cutoffs).
+Everything ships in one zero-third-party-dependency package (`xron-format@0.6.0`):
+- Library & subpath adapters (`xron-format`, `/langchain`, `/llamaindex`, `/vercel`) with CRC32 `@C` checksums and `@N` row guards.
+- CLI & dual-mode stdio MCP server (`npx -y xron-format@latest`) + `--wrap <cmd>` proxy that compresses JSON responses from any existing MCP server before they hit the model (shrinking a 33.5 KB / 120-row query to 4.79 KB so it also stays under VS Code Copilot's 8 KB and Codex/Antigravity's 10 KB disk-spill cutoffs).
 
 Live playground (runs real o200k_base in the browser and verifies XRON.parse round-trip on every keystroke, including payloads where XRON loses to JSON): https://gordongeraghty.github.io/XRON/
 

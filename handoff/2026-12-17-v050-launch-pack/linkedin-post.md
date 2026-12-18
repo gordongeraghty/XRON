@@ -15,7 +15,7 @@ Under the bonnet, it is a deterministic 9-layer encoder with zero runtime depend
 1. It strips repeated keys into a single schema header and streams rows positionally.
 2. It compresses repeated multi-token labels, shared email or URL templates, and long sequential IDs or timestamps using a BPE token-aware cost model.
 3. Every payload carries a CRC32 integrity checksum and row count guard, tested across 36,000+ adversarial fuzz round-trips so XRON.parse(XRON.stringify(data)) comes back identical to your original JSON.
-4. On that same 120-row ad reporting payload, xron-mcp shrinks 33.5 KB (11,744 tokens) down to 4.79 KB (3,797 tokens), keeping the entire table inline in a single turn. And if you feed it a tiny config object where headers would cost more than they save, auto mode simply returns raw JSON so you never go backwards.
+4. On that same 120-row ad reporting payload, `xron-format --wrap` shrinks 33.5 KB (11,744 tokens) down to 4.79 KB (3,797 tokens), keeping the entire table inline in a single turn. And if you feed it a tiny config object where headers would cost more than they save, auto mode simply returns raw JSON so you never go backwards.
 
 If you are passing reporting tables, CRM exports, or database rows through LLM workflows, let me know what you make of it and where context bloat hits your stack hardest.
 
@@ -25,7 +25,7 @@ If you are passing reporting tables, CRM exports, or database rows through LLM w
 ## First Comment (Post Immediately After Publishing)
 
 ```text
-GitHub repo & MCP proxy (xron-mcp): https://github.com/gordongeraghty/XRON
+GitHub repo & unified MCP proxy (xron-format): https://github.com/gordongeraghty/XRON
 Live tokeniser playground (JSON vs YAML vs TOON vs XRON): https://gordongeraghty.github.io/XRON/
 Full write-up (including the edge cases where raw JSON beats XRON): https://gordongeraghty.com/work/xron
 ```
