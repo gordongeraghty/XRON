@@ -239,6 +239,68 @@ rl.on('line', (line) => {
     }
   });
 
+  it('rejects malformed JSON, non-object JSON, and invalid UTF-8 bytes without crashing before initialize', async () => {
+    const proc = spawn('node', [DIST_MCP], { stdio: ['pipe', 'pipe', 'pipe'] });
+    try {
+      const stderrChunks: string[] = [];
+      proc.stderr!.on('data', (chunk) => stderrChunks.push(chunk.toString('utf8')));
+
+      const responsesPromise = new Promise<any[]>((resolve, reject) => {
+        const out: any[] = [];
+        const rl = readline.createInterface({ input: proc.stdout!, crlfDelay: Infinity });
+        const timer = setTimeout(() => {
+          rl.close();
+          reject(new Error(`Timed out waiting for 5 responses, got ${out.length}`));
+        }, 8000);
+
+        rl.on('line', (line) => {
+          const trimmed = line.trim();
+          if (!trimmed) return;
+          out.push(JSON.parse(trimmed));
+          if (out.length >= 5) {
+            clearTimeout(timer);
+            rl.close();
+            resolve(out);
+          }
+        });
+      });
+
+      proc.stdin!.write('{not-valid-json\n');
+      proc.stdin!.write('[1,2]\n');
+      proc.stdin!.write('42\n');
+      proc.stdin!.write(Buffer.from([0xff, 0xfe, 0x0a]));
+      proc.stdin!.write(
+        `${JSON.stringify({
+          jsonrpc: '2.0',
+          id: 99,
+          method: 'initialize',
+          params: {
+            protocolVersion: '2025-11-25',
+            capabilities: {},
+            clientInfo: { name: 'test', version: '1.0' },
+          },
+        })}\n`,
+      );
+
+      const responses = await responsesPromise;
+      expect(responses).toHaveLength(5);
+      expect(responses[0]).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: -32700 } });
+      expect(responses[1]).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: -32600 } });
+      expect(responses[2]).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: -32600 } });
+      expect(responses[3]).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: -32700 } });
+      expect(responses[4]).toMatchObject({
+        jsonrpc: '2.0',
+        id: 99,
+        result: { protocolVersion: '2025-11-25' },
+      });
+      expect(proc.exitCode).toBeNull();
+      expect(stderrChunks.join('')).toBe('');
+    } finally {
+      proc.stdin.end();
+      proc.kill('SIGTERM');
+    }
+  });
+
   it('passes xron-mcp doctor self-test with ok=true | PASS', () => {
     const out = execFileSync('node', [DIST_MCP, 'doctor'], { encoding: 'utf8' });
     expect(out).toContain('ok=true | PASS');
