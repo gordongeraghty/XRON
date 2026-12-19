@@ -1,4 +1,15 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { XRON, XronLevelOrAuto } from '../index.js';
@@ -45,21 +56,30 @@ function die(msg: string): never {
   process.exit(1);
 }
 
-function parseLevel(raw: string | undefined): XronLevelOrAuto {
-  if (!raw || raw === 'auto') return 'auto';
+function parseLevel(raw: string): XronLevelOrAuto {
+  if (raw === 'auto') return 'auto';
   if (raw === '1') return 1;
   if (raw === '2') return 2;
   if (raw === '3') return 3;
   die(`Invalid --level '${raw}'. Expected 1, 2, 3, or auto.`);
 }
 
-function parseMinSize(raw: string | undefined): number {
-  if (raw === undefined) return 0;
+function parseMinSize(raw: string): number {
+  if (raw.trim() === '') {
+    die(`Invalid --min-size '${raw}'. Expected a non-negative integer.`);
+  }
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 0) {
     die(`Invalid --min-size '${raw}'. Expected a non-negative integer.`);
   }
   return n;
+}
+
+function requireFlagValue(args: string[], index: number, flag: string): string {
+  if (index + 1 >= args.length) {
+    die(`Missing value for '${flag}'.`);
+  }
+  return args[index + 1];
 }
 
 function parseArgs(argv: string[]) {
@@ -72,16 +92,25 @@ function parseArgs(argv: string[]) {
   let minSize = 0;
 
   for (let i = 1; i < args.length; i++) {
-    if (args[i] === '-o' || args[i] === '--output') {
-      output = args[++i];
-    } else if (args[i] === '--exact-tokens') {
+    const arg = args[i];
+    if (arg === '-o' || arg === '--output') {
+      output = requireFlagValue(args, i, arg);
+      i++;
+      if (!output) {
+        die(`Missing value for '${arg}'.`);
+      }
+    } else if (arg === '--exact-tokens') {
       exactTokens = true;
-    } else if (args[i] === '--level') {
-      level = parseLevel(args[++i]);
-    } else if (args[i] === '--min-size') {
-      minSize = parseMinSize(args[++i]);
-    } else if (!args[i].startsWith('-')) {
-      file = args[i];
+    } else if (arg === '--level') {
+      level = parseLevel(requireFlagValue(args, i, arg));
+      i++;
+    } else if (arg === '--min-size') {
+      minSize = parseMinSize(requireFlagValue(args, i, arg));
+      i++;
+    } else if (arg === '-' || !arg.startsWith('-')) {
+      file = arg;
+    } else {
+      die(`Unknown flag '${arg}'. Run 'xron --help' for usage.`);
     }
   }
 
@@ -110,13 +139,117 @@ async function readInput(file: string | undefined): Promise<string> {
   });
 }
 
-function emit(text: string, output: string | undefined) {
-  if (output) {
-    writeFileSync(output, text, 'utf-8');
-    console.error(`Written to ${output}`);
-  } else {
-    process.stdout.write(text);
+function safeUnlink(filePath: string): void {
+  try {
+    unlinkSync(filePath);
+  } catch {
+    // Ignore cleanup errors (e.g. ENOENT)
   }
+}
+
+export function writeFileAtomicWithBackup(
+  targetPath: string,
+  text: string,
+  fsOps?: { renameSync?: typeof renameSync },
+): void {
+  const resolvedTarget = path.resolve(targetPath);
+  const bakPath = `${resolvedTarget}.bak`;
+  const dir = path.dirname(resolvedTarget);
+  const base = path.basename(resolvedTarget);
+  const nonce = randomBytes(6).toString('hex');
+  const tmpPath = path.join(dir, `.${base}.${process.pid}.${nonce}.tmp`);
+  const bakTmpPath = path.join(dir, `.${base}.${process.pid}.${nonce}.bak.tmp`);
+
+  let targetExists = false;
+  try {
+    const targetStat = lstatSync(resolvedTarget);
+    if (targetStat.isSymbolicLink()) {
+      throw new Error(`Refusing to write to symlink '${targetPath}'.`);
+    }
+    if (!targetStat.isFile()) {
+      throw new Error(`Refusing to overwrite non-regular file '${targetPath}'.`);
+    }
+    targetExists = true;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+  }
+
+  try {
+    const bakStat = lstatSync(bakPath);
+    if (bakStat.isSymbolicLink()) {
+      throw new Error(`Refusing to use symlink backup '${targetPath}.bak'.`);
+    }
+    if (!bakStat.isFile()) {
+      throw new Error(`Refusing to use non-regular backup '${targetPath}.bak'.`);
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+  }
+
+  const doRenameSync = fsOps?.renameSync ?? renameSync;
+  let stage: 'tmp' | 'bakTmp' | 'renameTarget' | 'renameBak' = 'tmp';
+  let renamedTarget = false;
+  let bakMoved = false;
+  let rollbackFailed = false;
+  try {
+    writeFileSync(tmpPath, text, { encoding: 'utf-8', flag: 'wx' });
+    if (targetExists) {
+      stage = 'bakTmp';
+      copyFileSync(resolvedTarget, bakTmpPath, constants.COPYFILE_EXCL);
+    }
+    stage = 'renameTarget';
+    doRenameSync(tmpPath, resolvedTarget);
+    renamedTarget = true;
+    if (targetExists) {
+      stage = 'renameBak';
+      doRenameSync(bakTmpPath, bakPath);
+      bakMoved = true;
+    }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    let rollbackErr: unknown;
+    if (renamedTarget && targetExists && !bakMoved) {
+      try {
+        doRenameSync(bakTmpPath, resolvedTarget);
+        bakMoved = true;
+      } catch (rbErr) {
+        // Keep bakTmpPath on disk when rollback fails so prior target bytes are never deleted.
+        rollbackFailed = true;
+        rollbackErr = rbErr;
+      }
+    }
+    if (
+      targetExists &&
+      !bakMoved &&
+      !rollbackFailed &&
+      (stage === 'renameTarget' || stage === 'renameBak' || (stage === 'bakTmp' && code !== 'EEXIST'))
+    ) {
+      safeUnlink(bakTmpPath);
+    }
+    if (!renamedTarget && !(stage === 'tmp' && code === 'EEXIST')) {
+      safeUnlink(tmpPath);
+    }
+    if (rollbackFailed) {
+      const origMsg = err instanceof Error ? err.message : String(err);
+      const rbMsg = rollbackErr instanceof Error ? rollbackErr.message : String(rollbackErr);
+      const wrapped = new Error(
+        `Backup failed (${origMsg}) and rollback failed (${rbMsg}); original target preserved at '${bakTmpPath}'.`,
+      ) as NodeJS.ErrnoException;
+      if (code) wrapped.code = code;
+      throw wrapped;
+    }
+    throw err;
+  }
+}
+
+function emit(text: string, output: string | undefined) {
+  if (!output) {
+    process.stdout.write(text);
+    return;
+  }
+
+  writeFileAtomicWithBackup(output, text);
+  console.error(`Written to ${output}`);
 }
 
 async function compress(
@@ -208,7 +341,27 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err.message ?? err);
-  process.exit(1);
-});
+function isCliEntrypoint(): boolean {
+  const argv1 = process.argv[1];
+  if (!argv1) return false;
+  const norm = (p: string) => {
+    let resolved = path.resolve(p);
+    try {
+      resolved = realpathSync(p);
+    } catch {
+      // Keep resolved path when realpath fails
+    }
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  };
+  const entry = norm(argv1);
+  const self = norm(fileURLToPath(import.meta.url));
+  const dir = path.dirname(self);
+  return entry === self || entry === path.join(dir, 'bin.js') || entry === path.join(dir, '..', 'bin.ts');
+}
+
+if (isCliEntrypoint()) {
+  main().catch((err) => {
+    console.error(err.message ?? err);
+    process.exit(1);
+  });
+}

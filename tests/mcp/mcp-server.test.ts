@@ -213,6 +213,32 @@ rl.on('line', (line) => {
     }
   });
 
+  it('negotiates MCP protocolVersion 2025-11-25 in initialize', async () => {
+    const proc = spawn('node', [DIST_MCP], { stdio: ['pipe', 'pipe', 'pipe'] });
+    try {
+      const [res] = await rpcCall(
+        proc,
+        [
+          {
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'initialize',
+            params: {
+              protocolVersion: '2025-11-25',
+              capabilities: {},
+              clientInfo: { name: 'test', version: '1.0' },
+            },
+          },
+        ],
+        1,
+      );
+      expect(res.result.protocolVersion).toBe('2025-11-25');
+    } finally {
+      proc.stdin.end();
+      proc.kill('SIGTERM');
+    }
+  });
+
   it('passes xron-mcp doctor self-test with ok=true | PASS', () => {
     const out = execFileSync('node', [DIST_MCP, 'doctor'], { encoding: 'utf8' });
     expect(out).toContain('ok=true | PASS');

@@ -10,7 +10,7 @@ import {
 } from './tools.js';
 import { startProxyServer } from './proxy.js';
 
-const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
+const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
 
 const HELP_TEXT = `${SERVER_NAME} v${SERVER_VERSION} - Zero-dependency dual-mode XRON MCP server and --wrap proxy
 

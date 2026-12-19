@@ -24,6 +24,8 @@ export const HOST_LIMITS = {
   antigravity_and_codex_bytes: 8800,
 };
 
+export const MAX_INPUT_BYTES = 10 * 1024 * 1024;
+
 const READ_ONLY_ANNOTATIONS = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -114,9 +116,22 @@ export const STANDALONE_TOOLS = [
   },
 ];
 
+function isSensitiveFileName(filePath: string): boolean {
+  const base = path.basename(filePath).toLowerCase();
+  return (
+    base === '.env' ||
+    base.startsWith('.env.') ||
+    base === '.npmrc' ||
+    base.endsWith('.pem') ||
+    base.endsWith('.key') ||
+    base.startsWith('id_rsa') ||
+    base.startsWith('id_ed25519')
+  );
+}
+
 /**
  * Resolve a user-supplied file_path strictly within the current workspace (process.cwd()),
- * rejecting parent directory traversal and symlink escapes.
+ * rejecting parent directory traversal, symlink escapes, and sensitive filenames.
  */
 export function resolveWorkspaceSafePath(filePath: string): string {
   if (!filePath || typeof filePath !== 'string') {
@@ -128,6 +143,9 @@ export function resolveWorkspaceSafePath(filePath: string): string {
   if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
     throw new Error('Access denied: file_path escapes the current workspace');
   }
+  if (isSensitiveFileName(candidate)) {
+    throw new Error(`Access denied: reading sensitive file '${path.basename(candidate)}' is blocked`);
+  }
   if (!fs.existsSync(candidate)) {
     throw new Error(`File not found: ${filePath}`);
   }
@@ -135,6 +153,9 @@ export function resolveWorkspaceSafePath(filePath: string): string {
   const targetRel = path.relative(rootReal, targetReal);
   if (targetRel === '..' || targetRel.startsWith('..' + path.sep) || path.isAbsolute(targetRel)) {
     throw new Error('Access denied: symlink resolves outside the current workspace');
+  }
+  if (isSensitiveFileName(targetReal)) {
+    throw new Error(`Access denied: reading sensitive file '${path.basename(targetReal)}' is blocked`);
   }
   return targetReal;
 }
@@ -144,15 +165,93 @@ function readJsonInput(args: Record<string, unknown>): { raw: string; parsed: un
   const filePath = args.file_path;
   let raw: string;
   if (typeof jsonText === 'string' && jsonText.length > 0) {
+    if (Buffer.byteLength(jsonText, 'utf8') > MAX_INPUT_BYTES) {
+      throw new Error(`Input exceeds ${MAX_INPUT_BYTES} byte limit`);
+    }
     raw = jsonText;
   } else if (typeof filePath === 'string' && filePath.length > 0) {
     const safePath = resolveWorkspaceSafePath(filePath);
+    const stat = fs.lstatSync(safePath);
+    if (!stat.isFile()) {
+      throw new Error('file_path must refer to a regular file');
+    }
+    if (stat.size > MAX_INPUT_BYTES) {
+      throw new Error(`Input file exceeds ${MAX_INPUT_BYTES} byte limit`);
+    }
     raw = fs.readFileSync(safePath, 'utf8');
   } else {
     throw new Error('Provide either json_text or file_path');
   }
   const parsed = JSON.parse(raw);
   return { raw, parsed };
+}
+
+interface SchemaProperty {
+  type: string;
+  enum?: readonly string[];
+  minimum?: number;
+  maximum?: number;
+}
+
+interface ToolInputSchema {
+  additionalProperties?: boolean;
+  required?: readonly string[];
+  properties: Record<string, SchemaProperty | undefined>;
+}
+
+function validateToolArgs(
+  toolName: string,
+  schema: ToolInputSchema,
+  args: Record<string, unknown>,
+): void {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) {
+    throw new Error(`Invalid arguments for ${toolName}: expected an object`);
+  }
+  if (schema.additionalProperties === false) {
+    for (const key of Object.keys(args)) {
+      if (!Object.prototype.hasOwnProperty.call(schema.properties, key) || !schema.properties[key]) {
+        throw new Error(`Invalid arguments for ${toolName}: unknown property '${key}'`);
+      }
+    }
+  }
+  for (const reqKey of schema.required ?? []) {
+    if (!Object.prototype.hasOwnProperty.call(args, reqKey) || args[reqKey] === undefined) {
+      throw new Error(`Invalid arguments for ${toolName}: missing required property '${reqKey}'`);
+    }
+  }
+  for (const [key, value] of Object.entries(args)) {
+    if (value === undefined) continue;
+    const prop = schema.properties[key];
+    if (!prop) continue;
+    if (prop.type === 'string') {
+      if (typeof value !== 'string') {
+        throw new Error(`Invalid arguments for ${toolName}: '${key}' must be a string`);
+      }
+      if (prop.enum && !prop.enum.includes(value)) {
+        throw new Error(
+          `Invalid arguments for ${toolName}: '${key}' must be one of ${prop.enum.join(', ')}`,
+        );
+      }
+    } else if (prop.type === 'boolean') {
+      if (typeof value !== 'boolean') {
+        throw new Error(`Invalid arguments for ${toolName}: '${key}' must be a boolean`);
+      }
+    } else if (prop.type === 'integer') {
+      if (typeof value !== 'number' || !Number.isInteger(value)) {
+        throw new Error(`Invalid arguments for ${toolName}: '${key}' must be an integer`);
+      }
+      if (prop.minimum !== undefined && value < prop.minimum) {
+        throw new Error(
+          `Invalid arguments for ${toolName}: '${key}' must be >= ${prop.minimum}`,
+        );
+      }
+      if (prop.maximum !== undefined && value > prop.maximum) {
+        throw new Error(
+          `Invalid arguments for ${toolName}: '${key}' must be <= ${prop.maximum}`,
+        );
+      }
+    }
+  }
 }
 
 export interface ContentItem {
@@ -197,6 +296,15 @@ export async function handleStandaloneToolCall(
   args: Record<string, unknown> = {},
 ): Promise<{ content: ContentItem[]; isError?: boolean }> {
   try {
+    const tool = STANDALONE_TOOLS.find((t) => t.name === name);
+    if (!tool) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: `Unknown tool: ${name}` }],
+      };
+    }
+    validateToolArgs(name, tool.inputSchema as ToolInputSchema, args);
+
     if (name === 'xron_compress') {
       const { raw, parsed } = readJsonInput(args);
       const rawLevel = typeof args.level === 'string' ? args.level : 'auto';
@@ -228,6 +336,9 @@ export async function handleStandaloneToolCall(
       const xronText = args.xron_text;
       if (typeof xronText !== 'string' || !xronText.trim()) {
         throw new Error('xron_text must be a non-empty string');
+      }
+      if (Buffer.byteLength(xronText, 'utf8') > MAX_INPUT_BYTES) {
+        throw new Error(`Input exceeds ${MAX_INPUT_BYTES} byte limit`);
       }
       let stripped = xronText;
       if (xronText.startsWith('[XRON')) {

@@ -2,16 +2,14 @@
 
 ## Supported Versions
 
-Security fixes are applied to the latest release of each package.
+Security fixes are applied to the latest release of the unified `xron-format` package (which bundles the core library, `xron` CLI, and `xron-mcp` server).
 
 | Package | Current Version | Supported |
 |---------|----------------|-----------|
-| `xron-format` | 0.5.x | Yes |
-| `xron-mcp` | 0.3.x | Yes |
-| `xron-cli` | 0.4.x | Yes |
-| Older releases | N/A | No |
+| `xron-format` | 0.6.x | Yes |
+| Older releases (`< 0.6.0`, including legacy separate packages) | N/A | No |
 
-The agent skill in `packages/skill` is distributed with this repository, not as an npm package; it is covered by this policy at whatever commit you install it from.
+The agent skill in `skills/xron` is distributed with this repository and the `xron-format` package; it is covered by this policy at the release or commit you install it from.
 
 ## Reporting a Vulnerability
 
@@ -37,13 +35,14 @@ If you discover a security vulnerability in XRON, please report it responsibly.
 
 ## Scope
 
-This policy covers the following npm packages and their source code in this repository:
+This policy covers the unified `xron-format` npm package and its source code in this repository:
 
-- `xron-format`: core serialisation library
-- `xron-mcp`: MCP compression proxy
-- `xron-cli`: command-line tool
+- `src/`: core serialisation library (`xron-format`)
+- `src/cli/`: command-line tool (`xron`)
+- `src/mcp/`: standalone MCP server and `--wrap` compression proxy (`xron-mcp`)
+- `src/integrations/`: optional LLM framework adapters
 
-It also covers the agent skill in `packages/skill` (repository-distributed, not on npm).
+It also covers the agent skill in `skills/xron`.
 
 ## Security Design
 
@@ -61,4 +60,4 @@ XRON is a **non-executable** data format. Key security properties:
 
 ## Dependency Policy
 
-XRON's core library (`xron-format`) has **zero runtime dependencies**. Optional peer dependencies are `gpt-tokenizer` and `tiktoken` for exact token counting. This minimises supply-chain attack surface.
+`xron-format` has **zero runtime dependencies**. Optional peer dependencies are `@langchain/core`, `gpt-tokenizer`, and `tiktoken`. This minimises supply-chain attack surface.
