@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* Token highlighting colors - cycling palette for dark/light modes */
 .token-highlight-0  { background-color: rgba(251, 146, 60, 0.35); }
