@@ -163,7 +163,13 @@ export async function countTokensExact(
 ): Promise<number> {
   try {
     // Dynamic import — tiktoken is an optional peer dependency
-    const tiktoken = await import('tiktoken');
+    const tiktokenModule: string = 'tiktoken';
+    const tiktoken = (await import(/* @vite-ignore */ tiktokenModule)) as {
+      encoding_for_model: (model: string) => {
+        encode: (input: string) => Uint32Array | number[];
+        free: () => void;
+      };
+    };
     const encodingName = profile === 'claude' ? 'cl100k_base' : profile;
     const enc = tiktoken.encoding_for_model(
       profile === 'o200k_base' ? 'gpt-4o' :
