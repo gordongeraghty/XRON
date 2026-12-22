@@ -32,9 +32,13 @@
 
 Database, BigQuery, Postgres, and Ads MCP tools return pretty JSON packed with repeated keys and boilerplate strings. That burns frontier context windows fast and triggers silent `8-10 KiB` host disk-spills or middle-truncation:
 
-- **VS Code Copilot** spills MCP replies above `8,192 B` to a temporary disk file.
-- **OpenAI Codex CLI** middle-cuts `CallToolResult` above `10,000 B`.
-- **Google Antigravity** spills replies above `10,240 B` to disk, forcing an extra file-read turn.
+- **VS Code Copilot** spills MCP replies above `8,192 B` to a temporary disk file through v1.145 (`20 KB` in v1.146.0+). `xron-format` retains the conservative `7,800 B` proxy ceiling (`HOST_LIMITS.vscode_copilot_bytes`).
+- **OpenAI Codex CLI** middle-cuts `CallToolResult` above `10,000 B` (`HOST_LIMITS.antigravity_and_codex_bytes = 8,800 B`).
+- **Google Antigravity** spills replies above `10,240 B` to disk, forcing an extra file-read turn (`HOST_LIMITS.antigravity_and_codex_bytes = 8,800 B`).
+- **`context-mode` hook scoping:** `mksglu/context-mode` triggers at `REPLACE_TRIGGER_BYTES = 4096`. Scope `PostToolUse` matchers to shell/file/fetch tools so `@S`/`@X` headers are not split from delta rows.
+
+### Anchored monotonic-integer delta mode (`@X-10m`, `v0.6.0`+ extension)
+For long inline tables, pass `{ level: 3, deltaAnchorInterval: 10, deltaMonotonicIntegersOnly: true }`. This emits literal anchor rows every 10 records and applies deltas only to strictly monotonic integer/BigInt columns while keeping volatile floats literal (eligible for `~` repeat markers).
 
 Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,542 B` (`11,744` `o200k_base` token) 120-row analytics reply down to `4,791 B` (`3,797` tokens: `-85.7%` bytes, `-67.7%` tokens) so it lands inline in a single turn with zero lost fields.
 

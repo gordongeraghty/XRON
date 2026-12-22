@@ -72,6 +72,16 @@ export interface XronOptions {
    * - `'tokens'` (used automatically in `level: 'auto'`): zero-dependency BPE token cost model.
    */
   costModel?: CostModel;
+  /**
+   * Periodic literal anchor interval for Level 3 delta encoding (`@X-10m`).
+   * `0` disables periodic re-anchoring (default). `10` re-emits literal anchor values every 10 rows.
+   */
+  deltaAnchorInterval?: number;
+  /**
+   * When `true`, Level 3 delta encoding applies only to strictly monotonic integer/BigInt columns,
+   * leaving volatile financial floats literal (eligible for `~` repeat markers).
+   */
+  deltaMonotonicIntegersOnly?: boolean;
 }
 
 /** Analysis result showing compression metrics */
@@ -163,4 +173,6 @@ export const DEFAULT_OPTIONS: Required<XronOptions> = {
   maxDepth: 64,
   strictValidation: false,
   costModel: 'chars',
+  deltaAnchorInterval: 0,
+  deltaMonotonicIntegersOnly: false,
 };

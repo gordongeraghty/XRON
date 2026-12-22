@@ -112,6 +112,7 @@ export function analyzeDeltaColumns(
   schema: SchemaDefinition,
   threshold: number,
   costModel: CostModel = 'chars',
+  monotonicIntegersOnly = false,
 ): DeltaColumnInfo[] {
   if (rows.length < threshold) return [];
 
@@ -131,7 +132,7 @@ export function analyzeDeltaColumns(
     }
 
     // Check for numeric sequential pattern
-    const numericInfo = analyzeNumericColumn(values, col, costModel);
+    const numericInfo = analyzeNumericColumn(values, col, costModel, monotonicIntegersOnly);
     if (numericInfo) {
       deltaColumns.push(numericInfo);
     }
@@ -216,6 +217,7 @@ function analyzeNumericColumn(
   values: any[],
   columnIndex: number,
   costModel: CostModel = 'chars',
+  monotonicIntegersOnly = false,
 ): DeltaColumnInfo | null {
   if (values.length < 2) return null;
 
@@ -235,6 +237,9 @@ function analyzeNumericColumn(
     const deltas: bigint[] = [];
     for (let i = 1; i < bigValues.length; i++) {
       deltas.push(bigValues[i] - bigValues[i - 1]);
+    }
+    if (monotonicIntegersOnly && !(deltas.every(d => d >= 0n) || deltas.every(d => d <= 0n))) {
+      return null;
     }
 
     const isConstant = deltas.every(d => d === deltas[0]);
@@ -284,11 +289,15 @@ function analyzeNumericColumn(
 
   // All values must be numbers
   if (!values.every(v => typeof v === 'number' && isFinite(v))) return null;
+  if (monotonicIntegersOnly && !values.every(v => Number.isInteger(v))) return null;
 
   // Calculate deltas
   const deltas: number[] = [];
   for (let i = 1; i < values.length; i++) {
     deltas.push(values[i] - values[i - 1]);
+  }
+  if (monotonicIntegersOnly && !(deltas.every(d => d >= 0) || deltas.every(d => d <= 0))) {
+    return null;
   }
 
   // Check if all deltas are the same (constant increment)
@@ -348,6 +357,7 @@ function analyzeNumericColumn(
 export function applyDeltaEncoding(
   rows: string[][],
   deltaColumns: DeltaColumnInfo[],
+  anchorInterval = 0,
 ): string[][] {
   if (rows.length === 0 || deltaColumns.length === 0) return rows;
 
@@ -370,6 +380,7 @@ export function applyDeltaEncoding(
       // First row keeps the original date string; subsequent rows get +Ns or -Ns
       // Rows may contain compact dates (20260401T103000Z) or ISO dates — handle both
       for (let row = 1; row < result.length; row++) {
+        if (anchorInterval > 0 && row % anchorInterval === 0) continue;
         const currentEpoch = parseDateToEpoch(rows[row][col]);
         const prevEpoch = parseDateToEpoch(rows[row - 1][col]);
         const delta = currentEpoch - prevEpoch;
@@ -377,6 +388,7 @@ export function applyDeltaEncoding(
       }
     } else if (deltaInfo.isBigInt) {
       for (let row = 1; row < result.length; row++) {
+        if (anchorInterval > 0 && row % anchorInterval === 0 && !String(rows[row][col]).startsWith('-')) continue;
         const currentVal = toBigInt(rows[row][col]);
         const prevVal = toBigInt(rows[row - 1][col]);
         const delta = currentVal - prevVal;
@@ -384,6 +396,7 @@ export function applyDeltaEncoding(
       }
     } else {
       for (let row = 1; row < result.length; row++) {
+        if (anchorInterval > 0 && row % anchorInterval === 0 && !String(rows[row][col]).startsWith('-')) continue;
         const currentVal = parseFloat(rows[row][col]);
         const prevVal = parseFloat(rows[row - 1][col]);
 
@@ -488,8 +501,14 @@ export function decodeDeltaRows(
 
       for (let row = 1; row < result.length; row++) {
         const raw = result[row][col];
-        // Temporal delta ends with 's' (seconds)
-        if (!raw.endsWith('s') || !(raw.startsWith('+') || raw.startsWith('-'))) continue;
+        // Temporal delta ends with 's' (seconds); periodic literal anchors reset currentEpoch
+        if (!raw.endsWith('s') || !(raw.startsWith('+') || raw.startsWith('-'))) {
+          const anchorEpoch = parseDateToEpoch(raw);
+          if (Number.isFinite(anchorEpoch)) {
+            currentEpoch = anchorEpoch;
+          }
+          continue;
+        }
 
         const deltaSec = parseInt(raw.slice(0, -1), 10);
         if (!Number.isFinite(deltaSec)) continue;
