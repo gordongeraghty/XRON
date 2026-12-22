@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## xron-format 0.7.0 (2026-12-23)
 
 ### Added
 - Opt-in `@X-10m` anchored monotonic-integer delta mode (`deltaAnchorInterval`, `deltaMonotonicIntegersOnly`) with deterministic `7,800 B` / `8,800 B` lossless row-limit tests (`tests/mcp/v070-anchored-deltas-and-host-limits.test.ts`). Default promotion remains `UNVERIFIED_HYPOTHESIS` until the 100–1,000 row trace-replay non-inferiority gate passes.

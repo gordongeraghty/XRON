@@ -1,6 +1,6 @@
 {
   "name": "xron",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Zero-dependency lossless JSON-to-XRON token compression MCP server, --wrap proxy, CLI, and agent skill.",
   "license": "MIT",
   "keywords": [

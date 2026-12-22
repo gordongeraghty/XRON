@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "xron",
   "displayName": "XRON Token Compressor",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "logo": "docs/assets/xron-logo.jpg",
   "description": "Zero-dependency lossless JSON-to-XRON token compressor, dual-mode MCP server and --wrap proxy, CLI, and agent skill.",
   "suggestedPrompts": [
