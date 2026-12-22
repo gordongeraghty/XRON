@@ -874,11 +874,13 @@ function splitKeyValue(str: string): [string, string] {
 
 import { unescapeValue } from './format/escape.js';
 
-export async function* parseStream(input: AsyncIterable<string> | AsyncIterable<Buffer>, options?: XronOptions): AsyncIterable<unknown> {
+export async function* parseStream(input: AsyncIterable<string> | AsyncIterable<Uint8Array>, options?: XronOptions): AsyncIterable<unknown> {
+    const decoder = new TextDecoder();
     let fullInput = '';
     for await (const chunk of input) {
-        fullInput += chunk;
+        fullInput += typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
     }
+    fullInput += decoder.decode();
     const result = parse(fullInput, options);
     if (Array.isArray(result)) {
         for (const item of result) {

@@ -13,3 +13,5 @@ if (
   }
   await import('./mcp/index.js');
 }
+
+export {};
