@@ -436,6 +436,7 @@ function encodeSchemaArray(
         schema,
         opts.deltaThreshold,
         opts.costModel,
+        opts.deltaMonotonicIntegersOnly,
       );
 
       // Dictionary substitution (Layer 3) already ran, so a repeated date may
@@ -453,7 +454,7 @@ function encodeSchemaArray(
         }
       }
 
-      parsed2D = applyDeltaEncoding(parsed2D, deltaColumnsInfo);
+      parsed2D = applyDeltaEncoding(parsed2D, deltaColumnsInfo, opts.deltaAnchorInterval);
       parsed2D = applyRepeatEncoding(parsed2D, deltaColumnsInfo);
     }
 
