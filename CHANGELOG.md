@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Opt-in `@X-10m` anchored monotonic-integer delta mode (`deltaAnchorInterval`, `deltaMonotonicIntegersOnly`) with deterministic `7,800 B` / `8,800 B` lossless row-limit tests (`tests/mcp/v070-anchored-deltas-and-host-limits.test.ts`). Default promotion remains `UNVERIFIED_HYPOTHESIS` until the 100–1,000 row trace-replay non-inferiority gate passes.
+- Verified Q1 2027 MCP host-limit constants in `src/mcp/tools.ts` (`HOST_LIMITS.bare_hosts_safe_bytes: 9500`, `HOST_LIMITS.context_mode_safe_bytes: 4000`, `HOST_LIMITS.vscode_copilot_v1146_bytes: 20480`, preserving `7800` / `8800`), `CLAUDE_MAX_RESULT_SIZE_CHARS = 200000` advertised via `_meta['anthropic/maxResultSizeChars']` on `xron_decompress`, and `hasLongLineOverLimit(text, 1900)` guarding VS Code `read_file`'s 2,000-character silent line cut (`microsoft/vscode#352243`).
+
+### Changed
+- Updated `README.md` with Q1 2027 verified MCP host caps (VS Code v1.146.0+ `20,480 B`, Codex CLI `10,000 B`, Antigravity `10,240 B`, Copilot CLI v1.0.9+ `30 KB`, Claude Code `50,000 chars / 25,000 tok` + `_meta`, and `mksglu/context-mode` `4,096 B`) and dual-tier payload targets (`9,500 B` / `4,000 B` / `<1,900` chars).
+
 ## xron-format 0.6.0 (Unified Single Package)
 
 ### Changed

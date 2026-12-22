@@ -32,13 +32,19 @@
 
 Database, BigQuery, Postgres, and Ads MCP tools return pretty JSON packed with repeated keys and boilerplate strings. That burns frontier context windows fast and triggers silent `8-10 KiB` host disk-spills or middle-truncation:
 
-- **VS Code Copilot** spills MCP replies above `8,192 B` to a temporary disk file through v1.145 (`20 KB` in v1.146.0+). `xron-format` retains the conservative `7,800 B` proxy ceiling (`HOST_LIMITS.vscode_copilot_bytes`).
-- **OpenAI Codex CLI** middle-cuts `CallToolResult` above `10,000 B` (`HOST_LIMITS.antigravity_and_codex_bytes = 8,800 B`).
-- **Google Antigravity** spills replies above `10,240 B` to disk, forcing an extra file-read turn (`HOST_LIMITS.antigravity_and_codex_bytes = 8,800 B`).
-- **`context-mode` hook scoping:** `mksglu/context-mode` triggers at `REPLACE_TRIGGER_BYTES = 4096`. Scope `PostToolUse` matchers to shell/file/fetch tools so `@S`/`@X` headers are not split from delta rows.
+- **VS Code Copilot** spills MCP replies above `8,192 B` to a temporary disk file through v1.145. From **v1.146.0+** the cap is `20,480 B` (`largeOutput.maxSizeBytes`, `microsoft/vscode#345700`; `HOST_LIMITS.vscode_copilot_v1146_bytes`). `xron-format` retains the conservative `7,800 B` proxy ceiling (`HOST_LIMITS.vscode_copilot_bytes`). Open bug `microsoft/vscode#352243`: `read_file` silently cuts every line over `2,000` chars with no column paging.
+- **OpenAI Codex CLI** middle-cuts `CallToolResult` above `10,000 B` in memory, with no disk spill (`HOST_LIMITS.antigravity_and_codex_bytes = 8,800 B`).
+- **Google Antigravity** spills replies above `10,240 B` to disk, forcing an extra file-read turn (default; `CapabilitiesConfig(mcp_max_output_bytes=N)` raises it).
+- **GitHub Copilot CLI** (v1.0.9+) spills above `30 KB`. The earlier `10 KiB` middle-cut (`#1732`) is fixed.
+- **Claude Code** caps MCP text at `50,000 chars` and `25,000 tokens` (`MAX_MCP_OUTPUT_TOKENS`). A per-tool `_meta["anthropic/maxResultSizeChars"]` raises the text cap (up to `500,000`). `xron_decompress` advertises `200000` (`CLAUDE_MAX_RESULT_SIZE_CHARS`).
+- **`mksglu/context-mode`** (v2.2.23+) hardcodes `REPLACE_TRIGGER_BYTES = 4096` (`#1326`, not configurable), and its Claude Code `PostToolUse` matchers include `mcp__.*` (`#1449`). It replaces every third-party MCP reply above `4,096 B`. Scope `PostToolUse` matchers to shell/file/fetch tools so `@S`/`@X` headers are not split from delta rows.
+
+**Dual-tier output targets** (`HOST_LIMITS`): keep replies at or below `9,500 B` (`bare_hosts_safe_bytes`) for bare hosts, `4,000 B` (`context_mode_safe_bytes`) when `context-mode` is active, and wrap lines to under `1,900` chars (`hasLongLineOverLimit()`) so spilled files survive VS Code `read_file`. Limits verified Dec 22, 2026.
 
 ### Anchored monotonic-integer delta mode (`@X-10m`, `v0.6.0`+ extension)
 For long inline tables, pass `{ level: 3, deltaAnchorInterval: 10, deltaMonotonicIntegersOnly: true }`. This emits literal anchor rows every 10 records and applies deltas only to strictly monotonic integer/BigInt columns while keeping volatile floats literal (eligible for `~` repeat markers).
+
+> **Opt-in only.** Monotonic-integer deltas are verified on BPE token count (`o200k_base`). No 2025-2026 study tests anchored deltas for LLM answer accuracy at 100-1,000 rows. Making `@X-10m` the default is `UNVERIFIED_HYPOTHESIS` until trace-replay shows row-900 lookup non-inferiority within `1 pp` of literal XRON on thinking-on and thinking-off models.
 
 Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,542 B` (`11,744` `o200k_base` token) 120-row analytics reply down to `4,791 B` (`3,797` tokens: `-85.7%` bytes, `-67.7%` tokens) so it lands inline in a single turn with zero lost fields.
 

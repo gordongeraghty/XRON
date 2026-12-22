@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { XRON } from '../../src/index.js';
-import { HOST_LIMITS } from '../../src/mcp/tools.js';
+import {
+  CLAUDE_MAX_RESULT_SIZE_CHARS,
+  HOST_LIMITS,
+  STANDALONE_TOOLS,
+  hasLongLineOverLimit,
+} from '../../src/mcp/tools.js';
 
 function makeGa4Rows(count: number) {
   return Array.from({ length: count }, (_, i) => ({
@@ -107,5 +112,55 @@ describe('XRON v0.7.0 @X-10m anchored monotonic-integer deltas & host byte limit
     const enc = XRON.stringify(boundaryRows, { level: 3, deltaAnchorInterval: 10, deltaMonotonicIntegersOnly: true });
     expect(Buffer.byteLength(enc, 'utf8')).toBeLessThanOrEqual(HOST_LIMITS.antigravity_and_codex_bytes);
     expect(XRON.parse(enc, { strictValidation: true })).toEqual(boundaryRows);
+  });
+});
+
+describe('Q1 2027 MCP host limits, _meta and long-line guard', () => {
+  it('keeps legacy thresholds and adds verified host-limit constants', () => {
+    expect(HOST_LIMITS.vscode_copilot_bytes).toBe(7800);
+    expect(HOST_LIMITS.antigravity_and_codex_bytes).toBe(8800);
+    expect(HOST_LIMITS.bare_hosts_safe_bytes).toBe(9500);
+    expect(HOST_LIMITS.context_mode_safe_bytes).toBe(4000);
+    expect(HOST_LIMITS.vscode_copilot_v1146_bytes).toBe(20 * 1024);
+    // context-mode REPLACE_TRIGGER_BYTES = 4096; Codex 10,000 B; Antigravity 10,240 B
+    expect(HOST_LIMITS.context_mode_safe_bytes).toBeLessThan(4096);
+    expect(HOST_LIMITS.bare_hosts_safe_bytes).toBeLessThan(10000);
+  });
+
+  it('advertises anthropic/maxResultSizeChars on xron_decompress only', () => {
+    const tool = STANDALONE_TOOLS.find((t) => t.name === 'xron_decompress') as
+      | (Record<string, unknown> & { _meta?: Record<string, unknown> })
+      | undefined;
+    expect(tool?._meta).toEqual({ 'anthropic/maxResultSizeChars': 200000 });
+    expect(CLAUDE_MAX_RESULT_SIZE_CHARS).toBe(200000);
+    for (const t of STANDALONE_TOOLS.filter((x) => x.name !== 'xron_decompress')) {
+      expect((t as Record<string, unknown>)._meta).toBeUndefined();
+    }
+    // _meta must survive JSON-RPC tools/list serialization
+    const wire = JSON.parse(JSON.stringify({ tools: STANDALONE_TOOLS }));
+    expect(wire.tools.find((t: { name: string }) => t.name === 'xron_decompress')._meta).toEqual({
+      'anthropic/maxResultSizeChars': 200000,
+    });
+  });
+
+  it('hasLongLineOverLimit flags lines over 1,900 chars (VS Code read_file 2,000-char cut)', () => {
+    expect(hasLongLineOverLimit('')).toBe(false);
+    expect(hasLongLineOverLimit('short\nlines\nonly')).toBe(false);
+    expect(hasLongLineOverLimit('a'.repeat(1900))).toBe(false);
+    expect(hasLongLineOverLimit('a'.repeat(1901))).toBe(true);
+    expect(hasLongLineOverLimit('ok\n' + 'b'.repeat(2500) + '\nok')).toBe(true);
+    expect(hasLongLineOverLimit('ok\r\n' + 'b'.repeat(1900) + '\r\nok')).toBe(false);
+    expect(hasLongLineOverLimit('x'.repeat(11), 10)).toBe(true);
+    expect(hasLongLineOverLimit('x'.repeat(10), 10)).toBe(false);
+    expect(() => hasLongLineOverLimit('ok', Number.NaN)).toThrow(RangeError);
+    expect(() => hasLongLineOverLimit('ok', -1)).toThrow(RangeError);
+  });
+
+  it('keeps @X-10m opt-in: default stringify emits no anchored delta mode', () => {
+    const rows = makeGa4Rows(35);
+    const def = XRON.stringify(rows, { level: 3 });
+    const opt = XRON.stringify(rows, { level: 3, deltaAnchorInterval: 10, deltaMonotonicIntegersOnly: true });
+    expect(def).not.toEqual(opt);
+    expect(XRON.parse(def, { strictValidation: true })).toEqual(rows);
   });
 });

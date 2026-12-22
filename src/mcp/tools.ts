@@ -22,9 +22,33 @@ export const FORMAT_HINT =
 export const HOST_LIMITS = {
   vscode_copilot_bytes: 7800,
   antigravity_and_codex_bytes: 8800,
+  /** Dual-tier target: safe ceiling across bare hosts (Codex 10,000 B, Antigravity 10,240 B). */
+  bare_hosts_safe_bytes: 9500,
+  /** Dual-tier target: safe ceiling under mksglu/context-mode REPLACE_TRIGGER_BYTES = 4096. */
+  context_mode_safe_bytes: 4000,
+  /** VS Code Copilot v1.146.0+ largeOutput.maxSizeBytes (microsoft/vscode#345700). */
+  vscode_copilot_v1146_bytes: 20480,
 };
 
 export const MAX_INPUT_BYTES = 10 * 1024 * 1024;
+
+/** Per-tool Claude Code inline cap (chars) advertised via `_meta["anthropic/maxResultSizeChars"]`. */
+export const CLAUDE_MAX_RESULT_SIZE_CHARS = 200000;
+
+/**
+ * True when any line exceeds `maxLineChars` (default 1,900). VS Code `read_file` silently
+ * cuts lines longer than 2,000 chars with no column paging (microsoft/vscode#352243).
+ */
+export function hasLongLineOverLimit(text: string, maxLineChars = 1900): boolean {
+  if (!Number.isFinite(maxLineChars) || maxLineChars < 0) {
+    throw new RangeError('maxLineChars must be a finite non-negative number');
+  }
+  if (typeof text !== 'string') return false;
+  for (const line of text.split(/\r\n|\r|\n/)) {
+    if (line.length > maxLineChars) return true;
+  }
+  return false;
+}
 
 const READ_ONLY_ANNOTATIONS = {
   readOnlyHint: true,
@@ -73,6 +97,7 @@ export const STANDALONE_TOOLS = [
   {
     name: 'xron_decompress',
     title: 'Decompress & Verify XRON to JSON',
+    _meta: { 'anthropic/maxResultSizeChars': CLAUDE_MAX_RESULT_SIZE_CHARS },
     description:
       'Parses an XRON payload back into canonical JSON while enforcing strict CRC32 (@C) checksum and row-cardinality (@N) integrity checks.',
     annotations: READ_ONLY_ANNOTATIONS,
