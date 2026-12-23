@@ -1,6 +1,6 @@
 # MCP Server & `--wrap` Proxy Guide
 
-`xron-mcp` (`v0.3.0`) has zero third-party runtime dependencies and runs in two `stdio` modes:
+`xron-mcp` (bundled in `xron-format`) has zero third-party runtime dependencies and runs in two `stdio` modes:
 
 ## 1. Standalone Mode (`npx -y xron-format@latest`)
 

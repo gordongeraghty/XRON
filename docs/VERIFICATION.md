@@ -35,14 +35,14 @@ corpus. See §7 — it is the section worth reading.
 
 ## 2. The three layers of verification
 
-### 2.1 Property corpus — `packages/format/tests/lossless-property.test.ts`
+### 2.1 Property corpus — `tests/format/lossless-property.test.ts`
 
 The round-trip identity run over a corpus placed deliberately on the boundaries
 where encoders break. A point test per known bug only ever catches the bug you
 already knew about; these cases were chosen to catch the *next* one.
 
 ```bash
-npx vitest run packages/format/tests/lossless-property.test.ts
+npx vitest run tests/format/lossless-property.test.ts
 ```
 
 | Corpus area | Why this boundary |
@@ -100,7 +100,7 @@ tarball, and exercised through **both** its ESM and CommonJS entry points —
 because `dist/index.js` passing does not prove `dist/index.cjs` does.
 
 ```bash
-cd packages/format && npm pack
+npm pack
 # install the tarball into an empty project and round-trip through both entry points
 ```
 
@@ -375,10 +375,10 @@ npm run build
 npm test
 
 # The round-trip property alone
-npx vitest run packages/format/tests/lossless-property.test.ts
+npx vitest run tests/format/lossless-property.test.ts
 
 # Token benchmarks
-npx vitest run packages/format/tests/benchmarks/token-count.test.ts
+npx vitest run tests/format/benchmarks/token-count.test.ts
 ```
 
 Compression figures in §7 were produced by encoding each dataset at every level,

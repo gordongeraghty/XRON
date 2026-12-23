@@ -4,7 +4,7 @@ export default defineConfig([
   {
     entry: { index: 'src/index.ts' },
     format: ['esm', 'cjs'],
-    dts: true,
+    dts: false,
     clean: true,
   },
   {
@@ -14,7 +14,7 @@ export default defineConfig([
       'integrations/vercel': 'src/integrations/vercel.ts',
     },
     format: ['esm'],
-    dts: true,
+    dts: false,
     external: [
       '@langchain/core',
       '@langchain/core/output_parsers',

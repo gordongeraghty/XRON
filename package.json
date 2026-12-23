@@ -8,7 +8,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/gordongeraghty/XRON"
+    "url": "git+https://github.com/gordongeraghty/XRON.git"
   },
   "bugs": {
     "url": "https://github.com/gordongeraghty/XRON/issues"
@@ -18,9 +18,9 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "xron-format": "./dist/bin.js",
-    "xron": "./dist/cli.js",
-    "xron-mcp": "./dist/mcp.js"
+    "xron-format": "dist/bin.js",
+    "xron": "dist/cli.js",
+    "xron-mcp": "dist/mcp.js"
   },
   "exports": {
     ".": {
@@ -55,7 +55,7 @@
     "SECURITY.md"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsc -p tsconfig.dts.json",
     "test": "vitest run tests",
     "test:watch": "vitest tests",
     "lint": "tsc --noEmit",
@@ -98,9 +98,9 @@
   },
   "devDependencies": {
     "@langchain/core": "^1.5.5",
-    "@types/node": "^26.6.12",
+    "@types/node": "^20.19.43",
     "tsup": "^9.0.0",
-    "typescript": "^5.4.0",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "engines": {
