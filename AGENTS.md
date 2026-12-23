@@ -4,7 +4,7 @@
 ## Agent Rules
 - **Maintain Documentation**: Preserve existing comments and docstrings.
 - **Session Start**: Check `HANDOFF.md` at the project root; if its `STATUS` is `approved`, execute it and run `npm test` before marking `review`.
-- **Testing & Build**: Verify changes with `npm test` (`vitest run --dir packages`) and `npm run build`. Preserve the lossless round-trip invariant (`XRON.parse(XRON.stringify(x))` deep-equals `x`).
+- **Testing & Build**: Verify changes with `npm test` (`vitest run tests`) and `npm run build`. Preserve the lossless round-trip invariant (`XRON.parse(XRON.stringify(x))` deep-equals `x`).
 - **Boundaries**: Avoid modifying configuration files unless explicitly requested. Default branch is `master`.
 
 ## Project Context

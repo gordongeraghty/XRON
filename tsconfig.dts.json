@@ -1,0 +1,32 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "declarationMap": false,
+    "sourceMap": false,
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "lib": ["ES2022", "DOM"],
+    "types": []
+  },
+  "include": [
+    "src/index.ts",
+    "src/parse.ts",
+    "src/stringify.ts",
+    "src/types.ts",
+    "src/format/**/*.ts",
+    "src/pipeline/**/*.ts",
+    "src/utils/**/*.ts",
+    "src/integrations/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "tests",
+    "site",
+    "src/bin.ts",
+    "src/cli/**/*",
+    "src/mcp/**/*"
+  ]
+}

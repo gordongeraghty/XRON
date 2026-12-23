@@ -9,8 +9,7 @@
     "noEmit": true,
     "paths": {
       "tiktoken": ["./src/stubs/tiktoken.ts"]
-    },
-    "baseUrl": "."
+    }
   },
   "include": ["src"]
 }

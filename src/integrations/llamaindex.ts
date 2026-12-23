@@ -18,7 +18,7 @@ function stripCodeFences(text: string): string {
  *
  * @example
  * ```typescript
- * import { XRONOutputParser } from 'xron-llamaindex';
+ * import { XRONOutputParser } from 'xron-format/llamaindex';
  *
  * const parser = new XRONOutputParser();
  * const result = parser.parse(xronString);
@@ -51,7 +51,7 @@ export class XRONOutputParser {
  *
  * @example
  * ```typescript
- * import { XRONDocumentCompressor } from 'xron-llamaindex';
+ * import { XRONDocumentCompressor } from 'xron-format/llamaindex';
  *
  * const compressor = new XRONDocumentCompressor();
  * const compressed = compressor.compressDocuments(docs);
