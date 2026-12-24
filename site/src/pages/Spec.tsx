@@ -10,7 +10,7 @@ export default function Spec() {
         <p>
           XRON achieves up to <strong>80% token reduction</strong> versus JSON by applying a deterministic multi-layer compression pipeline:
           schema extraction, positional streaming, BPE-aware dictionary encoding, column templates, substring dictionaries, type-aware compaction, delta compression, and CRC32 integrity verification.
-          It is strictly lossless: <code className="text-[#ff6600]">XRON.parse(XRON.stringify(x))</code> reproduces the original value (including <code className="text-[#ff6600]">BigInt</code> and <code className="text-[#ff6600]">Date</code>).
+          It is strictly lossless: <code className="text-[#ff6600]">XRON.parse(XRON.stringify(x))</code> reproduces the original value (including <code className="text-[#ff6600]">BigInt</code>; a <code className="text-[#ff6600]">Date</code> comes back as an ISO string).
         </p>
       </Section>
 

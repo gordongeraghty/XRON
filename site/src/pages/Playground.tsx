@@ -360,7 +360,7 @@ export default function Playground() {
                 </button>
                 {showWhySmaller && (
                   <div className="mt-1.5 text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-950 rounded-lg p-3 space-y-1 border border-gray-200 dark:border-gray-800">
-                    <p><strong>XRON</strong> is strictly lossless: it preserves exact data types (BigInt, Date, null) through round-trip serialisation. This requires schema headers (@S, @D, @N) that add overhead on small payloads.</p>
+                    <p><strong>XRON</strong> is strictly lossless: it keeps JSON values exact (including BigInt and null) through round-trip serialisation. This requires schema headers (@S, @D, @N) that add overhead on small payloads.</p>
                     <p><strong>TOON/TRON</strong> use lighter notation but lack dictionary encoding, delta compression, and type-aware encoding, so they fall behind on larger datasets.</p>
                     <p><strong>Auto mode</strong> guarantees &quot;never worse than JSON&quot;: if no XRON level beats raw JSON in BPE tokens, it returns JSON directly.</p>
                   </div>
