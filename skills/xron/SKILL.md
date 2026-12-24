@@ -38,6 +38,6 @@ XRON is human-readable. Key patterns:
 
 ## Rules
 - Always use `level: 'auto'` unless you have a specific reason not to.
-- XRON is lossless: `XRON.parse(XRON.stringify(data))` deep-equals the original.
+- XRON is lossless: `XRON.parse(XRON.stringify(data))` gives back the same JSON data.
 - Do NOT compress payloads smaller than `150` bytes; `level: 'auto'` with `minCompressSize: 150` returns raw JSON automatically.
 - For files and pipes, use the CLI: `npx -y xron-format@latest compress data.json`.

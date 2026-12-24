@@ -139,7 +139,7 @@ export function stringify(value: any, options?: XronOptions): string {
         // If a level fails, skip it
       }
     }
-    // Never-Worse Guarantee: return raw JSON if no XRON level beats it
+    // Raw-JSON fallback: return raw JSON if no XRON level beats its estimated token count
     return bestOutput!;
   }
 

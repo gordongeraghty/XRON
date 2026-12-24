@@ -34,7 +34,7 @@ The result: often far fewer tokens (21% to 91% fewer in our recorded tests, depe
 This means:
 
 - **No loss in encoding** — the data is encoded, not summarised, so code can decode it back exactly. A model that reads the encoded text can still misread it, so test with your own model.
-- **Exact JSON values** — `BigInt`, `null`, nested objects, and mixed arrays survive the round trip. A `Date` comes back as an ISO string, as it does with JSON.
+- **Exact JSON values** — `BigInt`, `null`, nested objects, and mixed arrays survive the round trip. A `Date` comes back as a `Date` or as its ISO string, depending on where it sits. Both give the same JSON.
 - **More data per query** — the same context window that held 100 rows of JSON can hold about 280 to 500 rows of XRON for repetitive tables (64.5% to 79.8% fewer tokens in our recorded tests).
 - **Lower input cost** — on token-priced APIs, fewer input tokens cost less. The saving depends on your data.
 

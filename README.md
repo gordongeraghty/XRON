@@ -26,7 +26,7 @@
   </p>
 </div>
 
-**XRON (Extensible Reduced Object Notation)** is a zero-dependency lossless JSON token compressor and dual-mode `stdio` MCP server (`xron-mcp`) for **Antigravity, Claude Code, Cursor, VS Code, Windsurf, Codex, and OpenCode**. It strips repeated keys, quotes, braces, repeated multi-token strings, and sequential numeric or timestamp columns while preserving 100% lossless `XRON.parse(XRON.stringify(data))` round-trip identity verified by CRC32 (`@C`) checksums and `@N` row-cardinality guards.
+**XRON (Extensible Reduced Object Notation)** is a zero-dependency lossless JSON token compressor and dual-mode `stdio` MCP server (`xron-mcp`) for **Antigravity, Claude Code, Cursor, VS Code, Windsurf, Codex, and OpenCode**. It strips repeated keys, quotes, braces, repeated multi-token strings, and sequential numeric or timestamp columns while preserving 100% lossless `XRON.parse(XRON.stringify(data))` round-trip identity with CRC32 (`@C`) checksums and `@N` row counts to detect damaged text.
 
 ## What XRON solves
 
@@ -48,7 +48,7 @@ For long inline tables, pass `{ level: 3, deltaAnchorInterval: 10, deltaMonotoni
 
 > **Opt-in only.** Monotonic-integer deltas are verified on BPE token count (`o200k_base`). No published study we know of tests anchored deltas for LLM answer accuracy at 100-1,000 rows. Making `@X-10m` the default is `UNVERIFIED_HYPOTHESIS` until trace-replay shows row-900 lookup non-inferiority within `1 pp` of literal XRON on thinking-on and thinking-off models.
 
-> **Lossless is not the same as easy to read.** Lossless means that code can decode XRON back to the same data. It does not show that a model answers as well from XRON as from JSON. In delta columns (`@X`), most values must be added up from earlier rows. Test with your own model. For library, CLI or `xron_compress` calls, `level: 2` writes no delta columns. `--wrap` always uses `auto`, which can.
+> **Lossless is not the same as easy to read.** Lossless means that code can decode XRON back to the same data. It does not show that a model answers as well from XRON as from JSON. In delta columns (`@X`), most values must be added up from earlier rows. Test with your own model. Level 2 writes no delta columns: `level: 2` in the library, `--level 2` in the CLI, `level: "2"` in `xron_compress`. `--wrap` always uses `auto`, which can.
 
 Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,542 B` (`11,744` `o200k_base` token) 120-row analytics reply down to `4,791 B` (`3,797` tokens: `-85.7%` bytes, `-67.7%` tokens) so it lands inline in a single turn with zero lost fields.
 
@@ -100,7 +100,7 @@ import { XRONOutputParser } from 'xron-format/langchain';
 import { XRONDocumentCompressor } from 'xron-format/llamaindex';
 import { xronMiddleware } from 'xron-format/vercel';
 
-// BPE token-aware 'auto' mode never makes a net-negative swap
+// 'auto' returns whichever has the lowest estimated token count: a level, or raw JSON
 const encoded = XRON.stringify(data, { level: 'auto', minCompressSize: 150 });
 const restored = XRON.parse(encoded, { strictValidation: true });
 ```
@@ -184,7 +184,7 @@ npx -y xron-format@latest analyze data.json --exact-tokens
 
 - `xron-mcp` has **zero third-party runtime dependencies** (pure Node.js 20+ `stdio` JSON-RPC 2.0) to eliminate transitive HTTP/Express CVEs.
 - `--wrap` skips `isError: true` replies and payloads `< 150 B` without prepending `FORMAT_HINT`, and `xron_compress` / `xron_analyze` restrict `file_path` reads strictly inside `process.cwd()`.
-- In `level: 'auto'`, XRON guarantees never-worse BPE token output than raw JSON (`JSON.stringify`).
+- In `level: 'auto'`, XRON compares each level with raw JSON using a built-in token estimate and returns the lowest. On small or irregular data the real token count can still be higher than JSON.
 
 ---
 
@@ -193,10 +193,10 @@ npx -y xron-format@latest analyze data.json --exact-tokens
 | Payload Shape | Expected `o200k_base` Outcome | Recommendation |
 | :--- | :--- | :--- |
 | **Wide categorical tables (100+ rows, repeated strings/enums)** | **65% to 80% token reduction** | Use `level: 'auto'` or `3` |
-| **Standard business/CRM records (500 rows, mixed types)** | **55% to 65% token reduction** | Use `level: 'auto'` (BPE token-aware) |
+| **Standard business/CRM records (500 rows, mixed types)** | **47% to 65% token reduction** | Use `level: 'auto'` (BPE token-aware) |
 | **120-row BigQuery / Ads MCP responses (33 KB pretty JSON)** | **~68% token reduction, -86% bytes** | Wrap upstream server with `xron-mcp --wrap` |
 | **Unique UUIDs / high-entropy flat rows** | **~20% token reduction** | Schema header still removes repeated keys |
-| **Small configs (`< 150 B`) or non-repeating nested trees** | **0% gain (raw JSON wins)** | `level: 'auto'` returns raw `JSON.stringify` |
+| **Small configs (`< 150 B`) or non-repeating nested trees** | **Little or no gain (raw JSON often wins)** | `level: 'auto'` returns raw `JSON.stringify` when its estimate is lower |
 
 ---
 

@@ -82,7 +82,7 @@ export const STANDALONE_TOOLS = [
           enum: ['auto', '1', '2', '3'],
           default: 'auto',
           description:
-            "Compression level ('auto' picks the minimum BPE token encoding and guarantees never-worse than JSON).",
+            "Compression level ('auto' picks the level, or raw JSON, with the lowest estimated token count).",
         },
         min_compress_size: {
           type: 'integer',

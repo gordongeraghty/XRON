@@ -13,17 +13,11 @@ This PR adds first-class XRON support to LangChain via two new components:
 
 XRON is a lossless JSON compression format purpose-built for LLM context windows. It eliminates JSON's structural overhead (repeated keys, quotes, braces) while keeping JSON values exact, including `BigInt` and `null`.
 
-**Lossless round trip** — XRON is an algorithmic encoder, not an LLM summariser. It never drops, approximates, or fabricates data. `XRON.parse(XRON.stringify(data))` deep-equals the original, every time.
+**Lossless round trip** — XRON is an algorithmic encoder, not an LLM summariser. It never drops, approximates, or fabricates data. `XRON.parse(XRON.stringify(data))` gives back the same JSON data.
 
 ### Token Reduction Benchmarks (BPE o200k_base)
 
-| Dataset | JSON Tokens | XRON Tokens | Reduction |
-|---------|------------:|------------:|----------:|
-| 10 rows | 569 | 217 | **62%** |
-| 100 rows | 5,681 | 1,646 | **71%** |
-| 500 rows | 28,401 | 7,966 | **72%** |
-
-At scale, this translates to **60-80% cost savings** on input tokens with zero information loss.
+500-row employee dataset: 17,502 -> 6,205 tokens (64.5% fewer, `o200k_base`). See BENCHMARKS.md. Savings depend on your data.
 
 ### Format Comparison (100-row, 7-field dataset)
 
@@ -35,7 +29,7 @@ At scale, this translates to **60-80% cost savings** on input tokens with zero i
 
 ## How It Works
 
-XRON applies a 9-layer compression pipeline (schema extraction, positional streaming, dictionary encoding, type-aware encoding, column templates, substring dictionaries, delta compression, separator reduction, tokeniser alignment). The result is strictly lossless: `XRON.parse(XRON.stringify(data))` deep-equals the original, every time.
+XRON applies a 9-layer compression pipeline (schema extraction, positional streaming, dictionary encoding, type-aware encoding, column templates, substring dictionaries, delta compression, separator reduction, tokeniser alignment). The result is strictly lossless: `XRON.parse(XRON.stringify(data))` gives back the same JSON data.
 
 ## Usage
 
@@ -49,7 +43,7 @@ const result = await parser.parse(llmResponse);
 // Document Compressor — compress RAG retrieval results
 const compressor = new XRONDocumentCompressor();
 const compressed = await compressor.compressDocuments(docs, query);
-// Fit 3-5x more context per query
+// Can fit more context per query; the gain depends on your data
 ```
 
 ## Tests

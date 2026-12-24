@@ -100,7 +100,7 @@ export default function Playground() {
     }
   }, [data])
 
-  // Detect whether auto mode fell back to raw JSON (Never-Worse Guarantee)
+  // Detect whether auto mode fell back to raw JSON (raw-JSON fallback)
   const autoUsedJson = useMemo(() => {
     const autoContent = formatResults['xron-auto']?.content ?? ''
     const jsonContent = formatResults['json']?.content ?? ''
@@ -362,7 +362,7 @@ export default function Playground() {
                   <div className="mt-1.5 text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-950 rounded-lg p-3 space-y-1 border border-gray-200 dark:border-gray-800">
                     <p><strong>XRON</strong> is strictly lossless: it keeps JSON values exact (including BigInt and null) through round-trip serialisation. This requires schema headers (@S, @D, @N) that add overhead on small payloads.</p>
                     <p><strong>TOON/TRON</strong> use lighter notation but lack dictionary encoding, delta compression, and type-aware encoding, so they fall behind on larger datasets.</p>
-                    <p><strong>Auto mode</strong> guarantees &quot;never worse than JSON&quot;: if no XRON level beats raw JSON in BPE tokens, it returns JSON directly.</p>
+                    <p><strong>Auto mode</strong> compares each level with raw JSON using a built-in token estimate and returns the lowest. Real counts can differ.</p>
                   </div>
                 )}
               </div>

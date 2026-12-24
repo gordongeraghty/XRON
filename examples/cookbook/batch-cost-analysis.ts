@@ -96,7 +96,7 @@ if (files.length === 0) {
     console.log(PRICE_HINT);
   } else {
     const costPer1k = (tokensSaved * 1000 * price) / 1_000_000;
-    console.log(`Cost saved:     ~$${costPer1k.toFixed(2)} per 1,000 requests (at $${price.toFixed(2)} per 1M input tokens)`);
+    console.log(`Cost saved:     ~$${costPer1k.toFixed(2)} per 1,000 requests (at $${price} per 1M input tokens)`);
   }
   process.exit(0);
 }
@@ -117,5 +117,5 @@ if (price === undefined) {
   console.log(PRICE_HINT);
 } else {
   const costPer1k = (totalSaved * 1000 * price) / 1_000_000;
-  console.log(`Estimated saving per 1,000 batches: ~$${costPer1k.toFixed(2)} (at $${price.toFixed(2)} per 1M input tokens)`);
+  console.log(`Estimated saving per 1,000 batches: ~$${costPer1k.toFixed(2)} (at $${price} per 1M input tokens)`);
 }

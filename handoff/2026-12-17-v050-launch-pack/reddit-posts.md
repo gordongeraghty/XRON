@@ -34,10 +34,10 @@ Disclosure (Rule 7): Free, open-source (MIT), zero runtime third-party dependenc
 
 When Claude Code queries data-heavy MCP tools (SQL, BigQuery, analytics, issue lists), most of the context window goes to repeated keys, quotes, and braces. LLM summarisation saves tokens at the cost of dropped rows or invented numbers, while raw JSON burns your 5-hour usage window fast.
 
-XRON (`xron-format@0.7.0`) is an algorithmic lossless encoder (`XRON.parse(XRON.stringify(data))` deep-equals the input):
+XRON (`xron-format@0.7.0`) is an algorithmic lossless encoder (`XRON.parse(XRON.stringify(data))` gives back the same JSON data):
 - 120-row reporting query: 11,744 tokens (33.5 KB pretty JSON) -> 3,797 tokens (4.79 KB XRON).
 - 30-column categorical table (500 rows): 79.8% fewer tokens.
-- Small configs (< 150 B) or non-repeating nested objects: `auto` mode returns raw JSON automatically so you never pay header overhead.
+- Small configs (< 150 B) or non-repeating nested objects: `auto` mode returns raw JSON when its token estimate is lower.
 - Independent fuzzing of 0.4.0 found round-trip failures. They are fixed, and the full record is in `docs/VERIFICATION.md`.
 
 Install in Claude Code:

@@ -16,17 +16,11 @@ Components:
 
 XRON is a lossless JSON compression format purpose-built for LLM context windows. It eliminates JSON's structural overhead (repeated keys, quotes, braces) while keeping JSON values exact, including `BigInt` and `null`.
 
-**Lossless round trip** — XRON is an algorithmic encoder, not an LLM summariser. It never drops, approximates, or fabricates data. `XRON.parse(XRON.stringify(data))` deep-equals the original, every time.
+**Lossless round trip** — XRON is an algorithmic encoder, not an LLM summariser. It never drops, approximates, or fabricates data. `XRON.parse(XRON.stringify(data))` gives back the same JSON data.
 
 ### Token Reduction Benchmarks (BPE o200k_base)
 
-| Dataset | JSON Tokens | XRON Tokens | Reduction |
-|---------|------------:|------------:|----------:|
-| 10 rows | 569 | 217 | **62%** |
-| 100 rows | 5,681 | 1,646 | **71%** |
-| 500 rows | 28,401 | 7,966 | **72%** |
-
-At scale, this translates to **60-80% cost savings** on input tokens with zero information loss.
+500-row employee dataset: 17,502 -> 6,205 tokens (64.5% fewer, `o200k_base`). See BENCHMARKS.md. Savings depend on your data.
 
 ## Usage with Vercel AI SDK
 
