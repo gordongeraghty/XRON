@@ -53,7 +53,7 @@ interface LanguageModelV2Middleware {
  * const compressed = compressDataForPrompt(users, { level: 'auto' });
  *
  * const { text } = await generateText({
- *   model: openai('gpt-4o'),
+ *   model: openai('gpt-6-luna'),
  *   prompt: `Data:\n${compressed}\n\nHow many users are active?`,
  * });
  * ```
@@ -108,7 +108,7 @@ export function createXRONMessage(
  * import { openai } from '@ai-sdk/openai';
  *
  * const model = experimental_wrapLanguageModel({
- *   model: openai('gpt-4o'),
+ *   model: openai('gpt-6-luna'),
  *   middleware: xronMiddleware({ level: 'auto' }),
  * });
  *

@@ -47,7 +47,7 @@ async function ragQuery(question: string) {
 
   // 4. Pass compressed context to the LLM
   const response = await openai.chat.completions.create({
-    model: 'gpt-4o',
+    model: 'gpt-6-luna',
     messages: [
       {
         role: 'system',

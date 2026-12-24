@@ -34,7 +34,7 @@ async function main() {
   console.log('-------------------------------\n');
 
   const response = await client.chat.completions.create({
-    model: 'gpt-4o',
+    model: 'gpt-6-luna',
     messages: [
       {
         role: 'system',
