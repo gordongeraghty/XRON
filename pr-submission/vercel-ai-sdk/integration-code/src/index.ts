@@ -98,8 +98,8 @@ export function createXRONMessage(
  * integration.
  *
  * The middleware inspects each message's text content. If it contains a
- * valid JSON array, it replaces it with XRON-compressed output — saving
- * 60-80% of input tokens with zero information loss.
+ * valid JSON array, it replaces it with XRON-compressed output.
+ * The saving depends on the data. Code can decode the output without loss.
  *
  * @example
  * ```typescript

@@ -174,7 +174,7 @@ export const PRESETS: Preset[] = [
   {
     id: 'mixed-array',
     name: 'Mixed Non-Uniform Array (Low Compression)',
-    description: 'An array of objects with different shapes — no shared schema. XRON falls back to inline encoding, providing minimal savings.',
+    description: 'An array of objects with different shapes — no shared schema. XRON falls back to inline encoding, so it can cost more than raw JSON.',
     tag: 'JSON is smaller',
     data: () => [
       { type: 'user', name: 'Alice', email: 'alice@example.com' },

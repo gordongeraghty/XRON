@@ -19,14 +19,6 @@ XRON is a lossless JSON compression format purpose-built for LLM context windows
 
 500-row employee dataset: 17,502 -> 6,205 tokens (64.5% fewer, `o200k_base`). See BENCHMARKS.md. Savings depend on your data.
 
-### Format Comparison (100-row, 7-field dataset)
-
-| Format | Characters | vs JSON |
-|--------|----------:|--------:|
-| JSON (minified) | 13,569 | baseline |
-| YAML | 13,467 | -1% |
-| **XRON Level 3** | **2,714** | **-80%** |
-
 ## How It Works
 
 XRON applies a 9-layer compression pipeline (schema extraction, positional streaming, dictionary encoding, type-aware encoding, column templates, substring dictionaries, delta compression, separator reduction, tokeniser alignment). The result is strictly lossless: `XRON.parse(XRON.stringify(data))` gives back the same JSON data.
