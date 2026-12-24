@@ -4,42 +4,50 @@ Thanks for your interest in contributing to XRON — the lossless serialisation 
 
 ## Prerequisites
 
-- Node.js >= 18.0.0
-- npm >= 9 (ships with Node 18+)
+- Node.js >= 20.0.0 (CI runs Node 20 and 22)
+- npm (ships with Node)
 
 ## Local Development Setup
 
-XRON uses **npm workspaces** to manage packages in a monorepo.
+XRON is a **single npm package**, `xron-format`, with zero runtime dependencies. There are no npm workspaces.
 
 ```bash
 git clone https://github.com/gordongeraghty/XRON.git
 cd XRON
-npm install
+npm ci
 ```
 
-This installs dependencies for all packages:
+The one package contains everything:
 
-| Package | Path | Purpose |
-|---------|------|---------|
-| `xron-format` | `packages/format` | Core serialisation library |
-| `xron-mcp` | `packages/mcp` | MCP compression proxy |
-| `xron-cli` | `packages/cli` | CLI tool |
-| `xron-skill` | `packages/skill` | Agent skill |
+| Part | Source | Exposed as |
+|------|--------|------------|
+| Core library | `src/index.ts` | `xron-format` |
+| CLI | `src/cli/` | `xron` binary |
+| MCP server and `--wrap` proxy | `src/mcp/` | `xron-mcp` binary |
+| Combined launcher | `src/bin.ts` | `xron-format` binary (used by `npx -y xron-format@latest`) |
+| Framework integrations | `src/integrations/` | `xron-format/langchain`, `/llamaindex`, `/vercel` |
+| Agent skill | `skills/xron/` | Shipped as files in the package |
+
+The playground in `site/` is a separate private app with its own lockfile. Install it only if you are changing it: `npm ci --prefix site`.
 
 ## Building
 
 ```bash
-# Build all packages
+# Library, CLI, MCP server and type declarations, into dist/
 npm run build
 
-# Build a single package
-npm run build --workspace=packages/format
+# Playground (needs the root build above first)
+npm ci --prefix site
+npm run build --prefix site
 ```
 
 ## Running Tests
 
 ```bash
-# Run the full test suite (234+ tests via Vitest)
+# Build first: the CLI and MCP tests run the files in dist/
+npm run build
+
+# Run the full Vitest suite
 npm test
 
 # Watch mode for active development
@@ -52,31 +60,37 @@ All tests must pass before submitting a PR. The test suite includes property-bas
 
 | Command | Description |
 |---------|-------------|
-| `npm run build` | Build all packages (ESM + CJS + types) |
+| `npm run build` | Build the package (ESM + CJS + types) |
 | `npm test` | Run all tests with Vitest |
 | `npm run test:watch` | Run tests in watch mode |
-| `npm run bench` | Run benchmarks |
 | `npm run lint` | Type-check with TypeScript |
+| `npm run doctor` | Self-test the built MCP server (needs `npm run build`) |
+| `npx vitest run tests/format/benchmarks/token-count.test.ts` | Compare token counts per level |
 
 ## Project Structure
 
 ```
-packages/
-  format/src/
-    index.ts              Main entry point, XRON namespace, analyze()
-    stringify.ts           Serialisation engine (9-layer pipeline)
-    parse.ts               Deserialisation engine
-    types.ts               Core type definitions
-    pipeline/              Compression layers (L0-L9)
-    format/                Header formatting and parsing
-    utils/                 Shared utilities
-  mcp/                     MCP compression proxy
+src/
+  index.ts                 Main entry point, XRON namespace, analyze()
+  bin.ts                   Launcher that picks the CLI or the MCP server
+  stringify.ts             Serialisation engine
+  parse.ts                 Deserialisation engine
+  types.ts                 Core type definitions
+  pipeline/                Compression layers
+  format/                  Header formatting, parsing and escaping
+  utils/                   Shared utilities
   cli/                     CLI tool
-  skill/                   Agent skill
+  mcp/                     MCP server and --wrap proxy
+  integrations/            LangChain, LlamaIndex and Vercel AI SDK adapters
+tests/                     Vitest suite (format, cli, mcp, integrations, contracts)
+skills/xron/               Agent skill
+site/                      Playground (Vite + React)
+scripts/token-table.mjs    Reproduces the token table in docs/VERIFICATION.md
 examples/
   openai-node.ts           OpenAI SDK integration example
   anthropic-sdk.ts         Anthropic SDK integration example
-  cookbook/                 Production integration patterns
+  google-gemini.ts         Google Gemini integration example
+  cookbook/                Production integration patterns
 ```
 
 ## Pull Request Process
