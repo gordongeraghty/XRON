@@ -1,6 +1,6 @@
 # XRON (Extensible Reduced Object Notation)
 
-> Zero-dependency unified npm package (`xron-format@0.6.0`) combining lossless JSON-to-XRON serialisation, CLI, dual-mode MCP `--wrap` proxy, and LangChain/LlamaIndex/Vercel adapters, verified by CRC32 `@C` checksums, `@N` cardinality guards, and 36,000+ adversarial fuzz round-trips.
+> Zero-dependency unified npm package (`xron-format@0.7.0`) combining lossless JSON-to-XRON serialisation, CLI, dual-mode MCP `--wrap` proxy, and LangChain/LlamaIndex/Vercel adapters, verified by CRC32 `@C` checksums, `@N` cardinality guards, and 36,000+ adversarial fuzz round-trips.
 
 ## Entrypoints (All in `xron-format`)
 - Library: `import { XRON } from 'xron-format'` (ESM + CJS + `.d.ts`, BigInt-safe, BPE token-aware `level: 'auto'`)

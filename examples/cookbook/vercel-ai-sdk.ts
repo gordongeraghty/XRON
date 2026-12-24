@@ -27,7 +27,7 @@ async function generateWithXRON() {
   console.log(`50 users: ${JSON.stringify(users).length} chars JSON → ${compressed.length} chars XRON`);
 
   const { text } = await generateText({
-    model: openai('gpt-4o'),
+    model: openai('gpt-6-luna'),
     system: [
       'You analyse employee data provided in XRON format.',
       '@S defines field order, @D is a dictionary ($N), 1/0 = true/false for ?b fields,',
@@ -52,7 +52,7 @@ async function streamWithXRON() {
   const compressed = XRON.stringify(orders, { level: 'auto' });
 
   const result = streamText({
-    model: openai('gpt-4o'),
+    model: openai('gpt-6-luna'),
     system: 'Summarise the order data. It is XRON-encoded.',
     prompt: compressed,
   });

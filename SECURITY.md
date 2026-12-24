@@ -6,8 +6,8 @@ Security fixes are applied to the latest release of the unified `xron-format` pa
 
 | Package | Current Version | Supported |
 |---------|----------------|-----------|
-| `xron-format` | 0.6.x | Yes |
-| Older releases (`< 0.6.0`, including legacy separate packages) | N/A | No |
+| `xron-format` | Latest release | Yes |
+| Older releases, including the legacy separate packages | N/A | No |
 
 The agent skill in `skills/xron` is distributed with this repository and the `xron-format` package; it is covered by this policy at the release or commit you install it from.
 

@@ -34,7 +34,7 @@ class XRONOutputParser extends BaseTransformOutputParser<unknown> {
 }
 
 async function main() {
-  const model = new ChatOpenAI({ model: 'gpt-4o' });
+  const model = new ChatOpenAI({ model: 'gpt-6-luna' });
   const parser = new XRONOutputParser();
 
   const prompt = ChatPromptTemplate.fromMessages([

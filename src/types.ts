@@ -75,11 +75,13 @@ export interface XronOptions {
   /**
    * Periodic literal anchor interval for Level 3 delta encoding (`@X-10m`).
    * `0` disables periodic re-anchoring (default). `10` re-emits literal anchor values every 10 rows.
+   * Decode anchored documents with 0.7.0 or later: older versions misread anchored date columns.
    */
   deltaAnchorInterval?: number;
   /**
-   * When `true`, Level 3 delta encoding applies only to strictly monotonic integer/BigInt columns,
-   * leaving volatile financial floats literal (eligible for `~` repeat markers).
+   * When `true`, Level 3 delta-encodes a numeric column only if every value is an integer (or BigInt)
+   * and the column never changes direction (repeated values are allowed). Volatile financial floats
+   * stay literal (eligible for `~` repeat markers). Date columns are not affected by this option.
    */
   deltaMonotonicIntegersOnly?: boolean;
 }

@@ -34,8 +34,8 @@ async function main() {
   console.log('-----------------------------------\n');
 
   const response = await client.messages.create({
-    model: 'claude-sonnet-4-6-20250514',
-    max_tokens: 1024,
+    model: 'claude-sonnet-5-6',
+    max_tokens: 16000, // this model always thinks first, and thinking counts towards the limit
     system: [
       'You are a business analyst. When you receive data in XRON format, parse it using these rules:',
       '@S defines a schema (field order), @D defines a dictionary ($0 = first entry, $1 = second, etc.),',

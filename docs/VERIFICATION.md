@@ -1,7 +1,7 @@
 # How XRON's Lossless Guarantee Is Verified
 
-This document exists so the claim can be checked rather than believed. Every
-number below is reproducible with a command given here.
+This document exists so the claim can be checked rather than believed. Section 8
+gives the commands, and says which figures they do not cover.
 
 XRON's central claim is a round-trip identity:
 
@@ -241,7 +241,7 @@ integers decode as dates), and two asserting `BigInt(42)` encodes as `'42'`
 
 Every changed test carries its justification inline in the file. No test was
 skipped, no assertion loosened, no tolerance widened, no `.only` or `.skip`
-introduced. Suite: **314 → 759 tests**.
+introduced. Suite at the 0.4.0 release: **314 → 759 tests**.
 
 ---
 
@@ -342,45 +342,80 @@ was structure rather than information.
 ### The floor
 
 For the employee dataset, the values alone — no keys, no punctuation, no
-structure — cost **6,999 tokens, 48% of the JSON total**. That places the
-theoretical ceiling near **52%** for *any* lossless format. XRON reaches 47.8%.
-No amount of engineering takes that dataset to 80%; the information is
-irreducible.
+structure — cost **6,999 tokens, 48% of the JSON total**. So an encoder that
+removes only the structure can save about **52%** on that dataset. XRON reached
+47.8%.
+
+This is an estimate, not a hard limit. An encoder that also shortens the values
+can go past it, as the measurements at the end of this section show.
 
 Wide tables of categorical values are mostly structure, so they genuinely reach
 80%. That is the shape the headline refers to.
 
-### Known headroom
+### Token-aware decisions (resolved in 0.5.0)
 
-Two layers are currently net-negative under real BPE tokenization:
+In 0.4.0 two layers could be net-negative under real BPE tokenization:
 
 - **Delta encoding:** `+1000` is 3 tokens; the absolute `51000` is 2.
 - **Dictionary refs:** `Sales` is 1 token; `$0` is 2.
 
-Both decide using a `ceil(length / 4)` character heuristic rather than real
-token cost. Making those decisions token-aware measures **60.7%** on the
-employee dataset, up from 47.8%. That work is not in this release: a
-first attempt broke five legitimate behaviour tests, and doing it properly
-requires wiring in the real tokenizer rather than a better guess.
+Both decided by character length rather than token cost. 0.5.0 added
+`costModel: 'tokens'`, a zero-dependency estimate of BPE cost, for the
+dictionary, delta and substring layers. `level: 'auto'` uses it automatically.
+Fixed levels 1-3 still default to `costModel: 'chars'`, so pass
+`costModel: 'tokens'` to get the same decisions at a fixed level.
+
+Measured on 0.7.0 (2026-12-24) with the 500-row generator in
+`tests/format/benchmarks/token-count.test.ts`, counted in `o200k_base`. Run
+`node scripts/token-table.mjs` to reproduce it (setup in §8):
+
+| Encoding | Tokens | Reduction |
+|---|---|---|
+| Minified JSON | 15,002 | baseline |
+| `level: 3` (default `'chars'`) | 7,973 | 46.9% |
+| `level: 3, costModel: 'tokens'` | 6,556 | 56.3% |
+| `level: 'auto'` | 6,556 | 56.3% |
+
+In this dataset the raw values alone, tab-separated, cost 8,499 tokens, which is
+more than the 6,556 for the whole `auto` output. Here that comes from column
+templates, which store the repeated parts of `name` and `email` once. The `auto`
+output has no delta-encoded columns.
+
+Employee-dataset percentages in this repository are not interchangeable. The
+47.8% above and the 64.5% in [BENCHMARKS.md](../BENCHMARKS.md) come from
+different 500-row datasets, with different JSON token totals.
 
 ---
 
-## 8. Reproducing every number
+## 8. Reproducing the numbers
 
 ```bash
 npm install
 npm run build
 
-# Full suite (759 tests)
+# Full suite
 npm test
 
 # The round-trip property alone
 npx vitest run tests/format/lossless-property.test.ts
 
-# Token benchmarks
+# Estimated token counts per level (built-in estimator, not o200k_base)
 npx vitest run tests/format/benchmarks/token-count.test.ts
+
+# The "Token-aware decisions" table in §7 (real o200k_base counts)
+npm ci --prefix site
+node scripts/token-table.mjs
 ```
 
-Compression figures in §7 were produced by encoding each dataset at every level,
-taking the smallest output, and counting tokens with `gpt-tokenizer`'s
-`o200k_base` encoder — the same package the playground uses.
+The figures in the first table in §7 were produced by encoding each dataset at
+every level, taking the smallest output, and counting tokens with
+`gpt-tokenizer`'s `o200k_base` encoder — the same package the playground uses.
+The scripts and datasets for that table, and for the 6,999-token floor below it,
+are not in this repository. The "Token-aware decisions" table lists each setting
+on its own.
+
+The fuzz totals and failure rates in §1 to §6 are historical results, and no
+command above reproduces them. The fuzzers that produced them are not in this
+repository. `npm test` runs two smaller seeded fuzz tests:
+`tests/format/lossless-fuzz.test.ts` (484 round trips across the four levels) and
+`tests/format/lossless-guarantee.test.ts` (500 random payloads at `auto`).
