@@ -20,3 +20,17 @@ This repository is part of the marketing operations and ad-tech automation stack
 - **4-Store Brain Split**: Keep `AGENTS.md < 150` lines, `CLAUDE.md` strictly `@AGENTS.md`, and `.wolf/memory.md` / `token-ledger.json` gitignored.
 - **Dual-IDE Hub & Hooks**: Shared skills (`fable-method`, `fable-loop`, `fable-judge`, `agentopt-governance`) and `exit 0` JSON hooks (`pre_tool_guard.mjs`, `stop_hygiene_gate.mjs`) resolve from `C:/GitHub/fable-method` via `.agents/skills.json` and `.agents/hooks.json` (`studies/*/sandbox/` auto-exits `0`).
 - **MCP & Playbook Discipline**: Cap active MCP tools `< 30` using `defer_loading: true`, and validate playbooks through the 5 deterministic `Resource2Skill` (`A_D`) gates.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `gordongeraghty/XRON` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-state triage vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` at repo root and `docs/adr/`). See `docs/agents/domain.md`.
