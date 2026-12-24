@@ -2,7 +2,7 @@
 
 ## `xron_compress` or `level: 'auto'` returned raw JSON instead of `@v2`/`@v3`
 
-This is intentional. When a payload is smaller than `minCompressSize` (default `150` bytes in `xron-mcp`, `0` in `xron-format` unless specified) or has no repeating structure where XRON headers save BPE tokens, `level: 'auto'` returns `JSON.stringify(value)`.
+This is intentional. When a payload is smaller than `minCompressSize` (default `150` bytes in `xron-mcp`, `0` in `xron-format` unless specified) or the built-in token estimate finds no XRON level lower than JSON, `level: 'auto'` returns `JSON.stringify(value)`.
 
 ## `xron-cli analyze --exact-tokens` warns that `gpt-tokenizer` / `tiktoken` is missing
 

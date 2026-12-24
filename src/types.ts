@@ -24,9 +24,9 @@ export type CostModel = 'chars' | 'tokens';
 export interface XronOptions {
   /**
    * Compression level.
-   * - `1` — Human-readable: schema extraction + positional streaming (~55–65% reduction)
-   * - `2` — Compact: adds dictionary encoding + type compaction (~65–75% reduction)
-   * - `3` — Maximum: adds delta + repeat encoding (~70–80% reduction)
+   * - `1` — Human-readable: schema extraction + positional streaming
+   * - `2` — Compact: adds dictionary encoding + type compaction
+   * - `3` — Maximum: adds delta + repeat encoding
    * - `'auto'` — Adaptive: analyses data and picks the optimal level automatically.
    *              Uses `minCompressSize` to skip compression for tiny payloads.
    * Default: `2`

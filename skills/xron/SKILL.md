@@ -1,6 +1,6 @@
 ---
 name: xron
-description: Compress structured data with XRON to reduce LLM token usage by 50-80%. Use when handling large JSON datasets, API responses, or database results in agent conversations.
+description: Compress structured data with XRON to reduce LLM token usage by up to 80%, depending on the data. Use when handling large JSON datasets, API responses, or database results in agent conversations.
 ---
 
 # XRON Compression Skill
