@@ -1,6 +1,6 @@
 FROM node:22-alpine AS build
 WORKDIR /app
-COPY package.json package-lock.json tsconfig.json tsup.config.ts ./
+COPY package.json package-lock.json tsconfig.json tsconfig.dts.json tsup.config.ts ./
 COPY src ./src
 RUN npm ci --ignore-scripts && npm run build
 
