@@ -48,7 +48,7 @@ Live browser playground: https://gordongeraghty.github.io/XRON/
 ```
 
 ## Day 7: `r/LocalLLaMA` (Focus on 32K/64K KV-Cache Preservation)
-- **Title:** `Fitting 3x more structured tool/RAG rows into a 64K local KV cache without lossy summarisation (XRON v0.7.0, MIT)`
+- **Title:** `Fitting more structured tool/RAG rows into a 64K local KV cache without lossy summarisation (XRON v0.7.0, MIT)`
 - **Body:**
 
 ```text

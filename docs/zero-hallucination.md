@@ -29,18 +29,18 @@ XRON takes a fundamentally different approach. Instead of asking an LLM to "unde
 
 The compression pipeline extracts schemas, builds dictionaries for repeated values, applies delta encoding for sequential columns, and eliminates structural redundancy — all without touching the actual data values.
 
-The result: often far fewer tokens (21% to 91% fewer in our recorded tests, depending on the data), and code can decode it back without loss. `XRON.parse(XRON.stringify(data))` returns the exact original data, every time. Not approximately. Not "close enough." Exactly.
+The result: often far fewer tokens (21% to 91% fewer in our recorded tests, depending on the data). `XRON.parse(XRON.stringify(data))` gives back the same JSON data.
 
 This means:
 
 - **No loss in encoding** — the data is encoded, not summarised, so code can decode it back exactly. A model that reads the encoded text can still misread it, so test with your own model.
-- **Exact type preservation** — `BigInt`, `Date`, `null`, nested objects, and mixed arrays survive the round trip with full fidelity.
-- **More data per query** — the same context window that held 100 rows of JSON can hold 300–500 rows of XRON.
+- **Exact JSON values** — `BigInt`, `null`, nested objects, and mixed arrays survive the round trip. A `Date` comes back as an ISO string, as it does with JSON.
+- **More data per query** — the same context window that held 100 rows of JSON can hold about 280 to 500 rows of XRON for repetitive tables (64.5% to 79.8% fewer tokens in our recorded tests).
 - **Lower input cost** — on token-priced APIs, fewer input tokens cost less. The saving depends on your data.
 
 ## Compression vs. Summarisation
 
-| Approach | Lossless | Deterministic | Preserves Types | Data lost before the model reads it |
+| Approach | Lossless | Deterministic | Keeps JSON Values | Data lost before the model reads it |
 |----------|----------|---------------|-----------------|-------------------|
 | LLM summarisation | No | No | No | Likely |
 | Truncation | No | Yes | Partial | Yes (cut rows) |
@@ -48,4 +48,4 @@ This means:
 
 The distinction matters. Summarisation is useful when you want a human-readable digest. But when your application depends on exact data — when a wrong number means a wrong decision — you need lossless compression for LLMs, not lossy summarisation.
 
-XRON preserves exact data types, compresses Native BigInt for AI context windows, and delivers lossless JSON compression for LLMs at every scale. That's not a feature. It's the entire point.
+XRON keeps JSON values exact, supports native BigInt for AI context windows, and delivers lossless JSON compression for LLMs at every scale. That's not a feature. It's the entire point.

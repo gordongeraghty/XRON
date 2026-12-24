@@ -46,7 +46,7 @@ For long inline tables, pass `{ level: 3, deltaAnchorInterval: 10, deltaMonotoni
 
 > **Decode anchored documents with `0.7.0` or later.** Older versions can return wrong dates for anchored date columns without an error. See [FORMAT_SPEC.md, section 2.8.1](FORMAT_SPEC.md#281-anchored-deltas-x-10m-opt-in-v070).
 
-> **Opt-in only.** Monotonic-integer deltas are verified on BPE token count (`o200k_base`). No 2025-2026 study tests anchored deltas for LLM answer accuracy at 100-1,000 rows. Making `@X-10m` the default is `UNVERIFIED_HYPOTHESIS` until trace-replay shows row-900 lookup non-inferiority within `1 pp` of literal XRON on thinking-on and thinking-off models.
+> **Opt-in only.** Monotonic-integer deltas are verified on BPE token count (`o200k_base`). No published study we know of tests anchored deltas for LLM answer accuracy at 100-1,000 rows. Making `@X-10m` the default is `UNVERIFIED_HYPOTHESIS` until trace-replay shows row-900 lookup non-inferiority within `1 pp` of literal XRON on thinking-on and thinking-off models.
 
 > **Lossless is not the same as easy to read.** Lossless means that code can decode XRON back to the same data. It does not show that a model answers as well from XRON as from JSON. In delta columns (`@X`), most values must be added up from earlier rows. Test with your own model. For library, CLI or `xron_compress` calls, `level: 2` writes no delta columns. `--wrap` always uses `auto`, which can.
 
@@ -60,7 +60,7 @@ Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,5
 | Testing `o200k_base` tokens on your own JSON | [Interactive Playground](https://gordongeraghty.github.io/XRON/) | You see live token savings and lossless round-trip verification |
 | Generating host config for `--wrap` or standalone MCP | [MCP Config Builder](https://gordongeraghty.github.io/XRON/#/mcp-config) | You copy your host JSON/TOML or CLI command |
 | Wrapping BigQuery, Postgres, or Ads MCP servers | [MCP Guide](docs/mcp-guide.md) | `xron-mcp --wrap` keeps tool replies under `8-10 KiB` inline |
-| Checking wire grammar, benchmarks, or fuzz proof | [FORMAT_SPEC.md](FORMAT_SPEC.md) · [BENCHMARKS.md](BENCHMARKS.md) · [VERIFICATION.md](docs/VERIFICATION.md) | You have measured token counts and the recorded fuzz results, including the failures |
+| Checking wire grammar, benchmarks, or fuzz records | [FORMAT_SPEC.md](FORMAT_SPEC.md) · [BENCHMARKS.md](BENCHMARKS.md) · [VERIFICATION.md](docs/VERIFICATION.md) | You have measured token counts and the recorded fuzz results, including the failures |
 | Debugging small-payload fallback or Windows `npx` wrap | [Troubleshooting](docs/troubleshooting.md) | You know why `auto` chose raw JSON or which flag to pass |
 
 ---

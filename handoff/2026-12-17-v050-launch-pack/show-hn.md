@@ -7,7 +7,7 @@
 ## First Comment
 
 ```text
-Hi HN, I built XRON (Extensible Reduced Object Notation) after watching analytics and database MCP tools burn 10k-30k tokens per turn sending repeated JSON keys and boilerplate strings into coding and data agents.
+Hi HN, I built XRON (Extensible Reduced Object Notation) after watching analytics and database MCP tools burn over 10k tokens per turn sending repeated JSON keys and boilerplate strings into coding and data agents.
 
 Two things bothered me about existing compact LLM formats (like TOON and TRON) when I tested them properly:
 

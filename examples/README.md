@@ -1,6 +1,6 @@
 # XRON Examples
 
-Runnable examples showing how to integrate XRON into real-world AI workflows. Each example is a self-contained TypeScript file you can run with `tsx`.
+Runnable examples showing how to integrate XRON into real-world AI workflows. Each example is a self-contained TypeScript file you can run with `tsx`, except `batch-cost-analysis`, which runs with plain `node` after a build.
 
 ## Quick Start
 
@@ -32,7 +32,7 @@ Production integration patterns for popular AI stacks:
 
 ## Running Examples
 
-All examples are TypeScript and can be run with `tsx`:
+All examples are TypeScript and can be run with `tsx`, except `batch-cost-analysis`, which runs with plain `node` after a build:
 
 ```bash
 npx tsx examples/openai-node.ts
