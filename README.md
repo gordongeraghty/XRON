@@ -58,7 +58,7 @@ Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,5
 | Testing `o200k_base` tokens on your own JSON | [Interactive Playground](https://gordongeraghty.github.io/XRON/) | You see live token savings and lossless round-trip verification |
 | Generating host config for `--wrap` or standalone MCP | [MCP Config Builder](https://gordongeraghty.github.io/XRON/#/mcp-config) | You copy your host JSON/TOML or CLI command |
 | Wrapping BigQuery, Postgres, or Ads MCP servers | [MCP Guide](docs/mcp-guide.md) | `xron-mcp --wrap` keeps tool replies under `8-10 KiB` inline |
-| Checking wire grammar, benchmarks, or fuzz proof | [FORMAT_SPEC.md](FORMAT_SPEC.md) · [BENCHMARKS.md](BENCHMARKS.md) · [VERIFICATION.md](docs/VERIFICATION.md) | You have exact token floor numbers and `0 / 36,000+` fuzz records |
+| Checking wire grammar, benchmarks, or fuzz proof | [FORMAT_SPEC.md](FORMAT_SPEC.md) · [BENCHMARKS.md](BENCHMARKS.md) · [VERIFICATION.md](docs/VERIFICATION.md) | You have measured token counts and the recorded fuzz results, including the failures |
 | Debugging small-payload fallback or Windows `npx` wrap | [Troubleshooting](docs/troubleshooting.md) | You know why `auto` chose raw JSON or which flag to pass |
 
 ---

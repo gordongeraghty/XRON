@@ -37,7 +37,7 @@ All examples are TypeScript and can be run with `tsx`:
 ```bash
 npx tsx examples/openai-node.ts
 npx tsx examples/google-gemini.ts
-npx tsx examples/cookbook/batch-cost-analysis.ts data/*.json
+node examples/cookbook/batch-cost-analysis.ts data/*.json  # after `npm run build`, Node 24
 ```
 
 Set the relevant API key before running SDK examples:
@@ -50,17 +50,27 @@ export GOOGLE_API_KEY="..."
 
 ## Token Savings Preview
 
-Run the batch cost analysis tool against your own data to see exact savings:
+The batch cost analysis tool estimates savings (characters / 3.7). With no arguments it runs a built-in demo (after `npm run build`, Node 24):
 
 ```bash
-npx tsx examples/cookbook/batch-cost-analysis.ts your-data.json
+node examples/cookbook/batch-cost-analysis.ts
 ```
 
 Output:
 ```
-JSON:           45,230 chars
-XRON (auto):    12,150 chars
-Reduction:      73%
-Tokens saved:   ~8,940 per request
-Cost saved:     ~$22.35 per 1,000 requests (GPT-4o input)
+Usage (after `npm run build`, Node 24): node examples/cookbook/batch-cost-analysis.ts [--price <usd>] file1.json file2.json ...
+
+Running demo with sample data...
+
+JSON:           56,649 chars
+XRON (auto):    13,697 chars
+Reduction:      76%
+Tokens saved:   ~11,609 per request
+To see a cost estimate, pass --price <usd> (USD per 1M input tokens).
+```
+
+Run it against your own file and add a cost estimate. 2.00 is a placeholder: use your provider's current price per 1M input tokens.
+
+```bash
+node examples/cookbook/batch-cost-analysis.ts --price 2.00 your-data.json
 ```

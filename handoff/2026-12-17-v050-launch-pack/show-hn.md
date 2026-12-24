@@ -11,7 +11,7 @@ Hi HN, I built XRON (Extensible Reduced Object Notation) after watching analytic
 
 Two things bothered me about existing compact LLM formats (like TOON and TRON) when I tested them properly:
 
-1. Silent round-trip corruption: My own early 0.3.0 release looked fine on example unit tests, then failed 55.7% of payloads when hit with an independent property fuzzer (colon collisions, UTC offsets, fractional seconds, base-62 dictionary overflow past 62 entries, 8-digit integers colliding with compact dates, BigInt precision loss). I spent 0.4.0 fixing all 33 corruption classes and recorded the failure rates in docs/VERIFICATION.md. Current failure rate across the property corpus and 36,000+ adversarial fuzz cases is 0.
+1. Silent round-trip corruption: My own early 0.3.0 release looked fine on example unit tests, then failed 55.7% of payloads when hit with a property fuzzer (colon collisions, UTC offsets, fractional seconds, base-62 dictionary overflow past 62 entries, 8-digit integers colliding with compact dates, BigInt precision loss). I spent 0.4.0 fixing 33 corruption bugs. Three rounds of independent fuzzing found 12 of those 33. All are fixed, and docs/VERIFICATION.md records every failure rate.
 
 2. Character savings vs actual BPE tokens: Shrinking characters can actually increase GPT/Claude tokens. Under o200k_base, "Sales" is 1 token while "$0" is 2 tokens, and "245" is 1 token while "+1" is 2 tokens. Since v0.5.0, auto mode uses a zero-dependency BPE token cost model across dictionary (@D), substring (@P), and delta (@X) layers, and returns raw JSON whenever XRON headers would not save tokens.
 

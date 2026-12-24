@@ -36,9 +36,9 @@ When Claude Code queries data-heavy MCP tools (SQL, BigQuery, analytics, issue l
 
 XRON (`xron-format@0.7.0`) is an algorithmic lossless encoder (`XRON.parse(XRON.stringify(data))` deep-equals the input):
 - 120-row reporting query: 11,744 tokens (33.5 KB pretty JSON) -> 3,797 tokens (4.79 KB XRON).
-- 30-column categorical table (500 rows): 150,003 tokens -> 30,261 tokens (-79.8%).
+- 30-column categorical table (500 rows): 79.8% fewer tokens.
 - Small configs (< 150 B) or non-repeating nested objects: `auto` mode returns raw JSON automatically so you never pay header overhead.
-- Fuzz-tested across 36,000+ adversarial nested payloads (BigInts, UTC offsets, delimiter collisions) with 0 round-trip failures documented in `docs/VERIFICATION.md`.
+- Independent fuzzing of 0.4.0 found round-trip failures. They are fixed, and the full record is in `docs/VERIFICATION.md`.
 
 Install in Claude Code:
 `/plugin marketplace add gordongeraghty/XRON`
@@ -58,7 +58,7 @@ I open-sourced XRON (`gordongeraghty/XRON`, MIT, zero dependencies), a lossless 
 
 - Eliminates repeated keys (`@S`), repeated multi-token strings (`@D`), shared URL/email prefixes (`@T`), and long sequential IDs/timestamps (`@X`) while keeping Level 1/2/3 directly readable by 12B-27B models with a 1-line header hint.
 - BPE token-aware `auto` mode: refuses substitutions that shrink characters while inflating BPE tokens (for example, `"Sales"` is 1 token in o200k_base while `"$0"` is 2 tokens; `245` is 1 token while `+1` is 2 tokens), and falls back to raw JSON on small non-repeating objects.
-- Strictly lossless (`0 / 36,000+` adversarial fuzz failures, CRC32 `@C` checksum + `@N` row count guard).
+- Lossless by design, with a CRC32 `@C` checksum and an `@N` row count guard on tables. The fuzz record, including the failures, is in `docs/VERIFICATION.md`.
 
 Repo: https://github.com/gordongeraghty/XRON
 Token floor & BPE attribution study: https://github.com/gordongeraghty/XRON/blob/master/BENCHMARKS.md

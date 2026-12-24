@@ -1,21 +1,24 @@
 /**
  * Cookbook Example: Batch Cost Analysis
  *
- * Measure exactly how much XRON saves across your real datasets.
+ * Estimate how much XRON saves across your real datasets.
  * Run this against your own JSON files to get per-file and aggregate
- * cost projections at current API pricing.
+ * token estimates (characters / 3.7). Pass your provider's input price
+ * to add a cost estimate.
  *
  * Install:
  *   npm install xron-format
  *
- * Usage:
- *   npx tsx examples/cookbook/batch-cost-analysis.ts data/*.json
+ * Usage (after `npm run build`, Node 24):
+ *   node examples/cookbook/batch-cost-analysis.ts data/*.json
+ *   node examples/cookbook/batch-cost-analysis.ts --price <usd> data/*.json
+ *
+ * --price is in USD per 1M input tokens.
  */
 
 import { XRON } from 'xron-format';
 import { readFileSync } from 'node:fs';
 
-const GPT4O_INPUT_PRICE = 2.50; // USD per 1M tokens (as of 2026)
 const CHARS_PER_TOKEN = 3.7; // approximate for o200k_base
 
 interface FileReport {
@@ -52,8 +55,23 @@ function analyseFile(filePath: string): FileReport | null {
 
 // Main
 const files = process.argv.slice(2);
+
+// Optional --price <usd>: USD per 1M input tokens. Removed before the rest is read as file paths.
+let price: number | undefined;
+const priceFlag = files.indexOf('--price');
+if (priceFlag !== -1) {
+  price = Number(files[priceFlag + 1]);
+  if (!Number.isFinite(price) || price <= 0) {
+    console.error('--price needs a number above 0 (USD per 1M input tokens).');
+    process.exit(1);
+  }
+  files.splice(priceFlag, 2);
+}
+
+const PRICE_HINT = 'To see a cost estimate, pass --price <usd> (USD per 1M input tokens).';
+
 if (files.length === 0) {
-  console.log('Usage: npx tsx examples/cookbook/batch-cost-analysis.ts file1.json file2.json ...');
+  console.log('Usage (after `npm run build`, Node 24): node examples/cookbook/batch-cost-analysis.ts [--price <usd>] file1.json file2.json ...');
   console.log('\nRunning demo with sample data...\n');
 
   // Demo with inline data
@@ -69,19 +87,22 @@ if (files.length === 0) {
   const json = JSON.stringify(sample);
   const xron = XRON.stringify(sample, { level: 'auto' });
   const tokensSaved = Math.ceil(json.length / CHARS_PER_TOKEN) - Math.ceil(xron.length / CHARS_PER_TOKEN);
-  const costPer1k = (tokensSaved * 1000 * GPT4O_INPUT_PRICE) / 1_000_000;
 
   console.log(`JSON:           ${json.length.toLocaleString()} chars`);
   console.log(`XRON (auto):    ${xron.length.toLocaleString()} chars`);
   console.log(`Reduction:      ${Math.round((1 - xron.length / json.length) * 100)}%`);
   console.log(`Tokens saved:   ~${tokensSaved.toLocaleString()} per request`);
-  console.log(`Cost saved:     ~$${costPer1k.toFixed(2)} per 1,000 requests (GPT-4o input)`);
+  if (price === undefined) {
+    console.log(PRICE_HINT);
+  } else {
+    const costPer1k = (tokensSaved * 1000 * price) / 1_000_000;
+    console.log(`Cost saved:     ~$${costPer1k.toFixed(2)} per 1,000 requests (at $${price} per 1M input tokens)`);
+  }
   process.exit(0);
 }
 
 const reports = files.map(analyseFile).filter(Boolean) as FileReport[];
 const totalSaved = reports.reduce((sum, r) => sum + r.estimatedTokensSaved, 0);
-const costPer1k = (totalSaved * 1000 * GPT4O_INPUT_PRICE) / 1_000_000;
 
 console.log('File                          | JSON     | XRON     | Reduction | Tokens Saved');
 console.log('-'.repeat(85));
@@ -92,4 +113,9 @@ for (const r of reports) {
 }
 console.log('-'.repeat(85));
 console.log(`Total tokens saved per batch: ~${totalSaved.toLocaleString()}`);
-console.log(`Estimated saving per 1,000 batches: ~$${costPer1k.toFixed(2)} (GPT-4o input pricing)`);
+if (price === undefined) {
+  console.log(PRICE_HINT);
+} else {
+  const costPer1k = (totalSaved * 1000 * price) / 1_000_000;
+  console.log(`Estimated saving per 1,000 batches: ~$${costPer1k.toFixed(2)} (at $${price} per 1M input tokens)`);
+}

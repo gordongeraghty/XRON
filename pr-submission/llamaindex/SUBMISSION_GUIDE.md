@@ -74,7 +74,7 @@ In `packages/llamaindex/package.json`:
 ```json
 {
   "dependencies": {
-    "xron-format": "^0.5.0"
+    "xron-format": "^0.7.0"
   }
 }
 ```

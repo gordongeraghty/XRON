@@ -14,7 +14,7 @@ It felt a bit mad paying frontier model rates to read curly braces, so I built X
 Under the bonnet, it is a deterministic 9-layer encoder with zero runtime dependencies, not an LLM summariser:
 1. It strips repeated keys into a single schema header and streams rows positionally.
 2. It compresses repeated multi-token labels, shared email or URL templates, and long sequential IDs or timestamps using a BPE token-aware cost model.
-3. Every payload carries a CRC32 integrity checksum and row count guard, tested across 36,000+ adversarial fuzz round-trips so XRON.parse(XRON.stringify(data)) comes back identical to your original JSON.
+3. Every XRON-encoded table carries a CRC32 integrity checksum and a row count guard, and XRON.parse(XRON.stringify(data)) is built to give back data identical to your original JSON. The test record, including the bugs found on the way, is in the repo.
 4. On that same 120-row ad reporting payload, `xron-format --wrap` shrinks 33.5 KB (11,744 tokens) down to 4.79 KB (3,797 tokens), keeping the entire table inline in a single turn. And if you feed it a tiny config object where headers would cost more than they save, auto mode simply returns raw JSON so you never go backwards.
 
 If you are passing reporting tables, CRM exports, or database rows through LLM workflows, let me know what you make of it and where context bloat hits your stack hardest.
