@@ -48,6 +48,8 @@ For long inline tables, pass `{ level: 3, deltaAnchorInterval: 10, deltaMonotoni
 
 > **Opt-in only.** Monotonic-integer deltas are verified on BPE token count (`o200k_base`). No 2025-2026 study tests anchored deltas for LLM answer accuracy at 100-1,000 rows. Making `@X-10m` the default is `UNVERIFIED_HYPOTHESIS` until trace-replay shows row-900 lookup non-inferiority within `1 pp` of literal XRON on thinking-on and thinking-off models.
 
+> **Lossless is not the same as easy to read.** Lossless means that code can decode XRON back to the same data. It does not show that a model answers as well from XRON as from JSON. In delta columns (`@X`), most values must be added up from earlier rows. Test with your own model. For library, CLI or `xron_compress` calls, `level: 2` writes no delta columns. `--wrap` always uses `auto`, which can.
+
 Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,542 B` (`11,744` `o200k_base` token) 120-row analytics reply down to `4,791 B` (`3,797` tokens: `-85.7%` bytes, `-67.7%` tokens) so it lands inline in a single turn with zero lost fields.
 
 ## Start here

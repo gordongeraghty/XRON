@@ -13,7 +13,7 @@
 | `compressDataForPrompt()` | Utility function | Manual XRON compression for prompt injection |
 | `createXRONMessage()` | Utility function | Create AI SDK message with XRON-compressed content |
 
-The middleware uses `experimental_wrapLanguageModel` for drop-in integration — wrap any model and all JSON array content in system/user messages is automatically compressed. Zero-hallucination guarantee: `XRON.parse(XRON.stringify(data))` deep-equals the original — verified by $N$ cardinality headers and round-trip checksum.
+The middleware uses `experimental_wrapLanguageModel` for drop-in integration — wrap any model and all JSON array content in system/user messages is automatically compressed. Lossless round trip: `XRON.parse(XRON.stringify(data))` deep-equals the original — verified by $N$ cardinality headers and round-trip checksum.
 
 ---
 

@@ -13,7 +13,7 @@
 | `XRONTransformOutputParser` | `BaseTransformOutputParser` | Streaming-compatible XRON parser |
 | `XRONDocumentCompressor` | `BaseDocumentCompressor` | Compress RAG docs → XRON for prompt injection |
 
-All three use the `xron-format` npm package. Zero-hallucination guarantee: `XRON.parse(XRON.stringify(data))` deep-equals the original — verified by $N$ cardinality headers and round-trip checksum.
+All three use the `xron-format` npm package. Lossless round trip: `XRON.parse(XRON.stringify(data))` deep-equals the original — verified by $N$ cardinality headers and round-trip checksum.
 
 ---
 

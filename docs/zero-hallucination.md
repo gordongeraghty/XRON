@@ -1,4 +1,4 @@
-# Why LLMs Hallucinate Large JSON Data (And How We Fixed It)
+# Why LLMs Hallucinate Large JSON Data (And What Lossless Encoding Fixes)
 
 Large language models are remarkable at reasoning, summarising, and generating text. But when you feed them large structured datasets — hundreds of rows of JSON from a database query, API response, or analytics pipeline — they start making mistakes. Not small mistakes. Fabricated numbers. Merged rows. Invented fields. Silent data loss.
 
@@ -29,21 +29,21 @@ XRON takes a fundamentally different approach. Instead of asking an LLM to "unde
 
 The compression pipeline extracts schemas, builds dictionaries for repeated values, applies delta encoding for sequential columns, and eliminates structural redundancy — all without touching the actual data values.
 
-The result: **60–80% fewer tokens** with a strict lossless guarantee. `XRON.parse(XRON.stringify(data))` returns the exact original data, every time. Not approximately. Not "close enough." Exactly.
+The result: often far fewer tokens (21% to 91% fewer in our recorded tests, depending on the data), and code can decode it back without loss. `XRON.parse(XRON.stringify(data))` returns the exact original data, every time. Not approximately. Not "close enough." Exactly.
 
 This means:
 
-- **Zero hallucination risk** — the data is encoded, not summarised. No probabilistic interpretation occurs.
+- **No loss in encoding** — the data is encoded, not summarised, so code can decode it back exactly. A model that reads the encoded text can still misread it, so test with your own model.
 - **Exact type preservation** — `BigInt`, `Date`, `null`, nested objects, and mixed arrays survive the round trip with full fidelity.
-- **More data per query** — the same context window that held 100 rows of JSON can hold 300–500 rows of XRON. More data means better LLM reasoning.
-- **Lower API costs** — 80% fewer input tokens translates directly to 80% lower costs on token-priced APIs.
+- **More data per query** — the same context window that held 100 rows of JSON can hold 300–500 rows of XRON.
+- **Lower input cost** — on token-priced APIs, fewer input tokens cost less. The saving depends on your data.
 
 ## Compression vs. Summarisation
 
-| Approach | Lossless | Deterministic | Preserves Types | Hallucination Risk |
+| Approach | Lossless | Deterministic | Preserves Types | Data lost before the model reads it |
 |----------|----------|---------------|-----------------|-------------------|
-| LLM summarisation | No | No | No | High |
-| Truncation | No | Yes | Partial | Medium (missing data) |
+| LLM summarisation | No | No | No | Likely |
+| Truncation | No | Yes | Partial | Yes (cut rows) |
 | XRON encoding | **Yes** | **Yes** | **Yes** | **None** |
 
 The distinction matters. Summarisation is useful when you want a human-readable digest. But when your application depends on exact data — when a wrong number means a wrong decision — you need lossless compression for LLMs, not lossy summarisation.

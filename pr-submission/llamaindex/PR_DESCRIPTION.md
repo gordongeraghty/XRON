@@ -13,7 +13,7 @@ This PR adds XRON support to LlamaIndex.TS via two new components:
 
 XRON is a lossless JSON compression format purpose-built for LLM context windows. It eliminates JSON's structural overhead (repeated keys, quotes, braces) while preserving exact data types — including `BigInt`, `Date`, and `null`.
 
-**Zero hallucination guarantee** — XRON is an algorithmic encoder, not an LLM summariser. It never drops, approximates, or fabricates data. `XRON.parse(XRON.stringify(data))` deep-equals the original, every time.
+**Lossless round trip** — XRON is an algorithmic encoder, not an LLM summariser. It never drops, approximates, or fabricates data. `XRON.parse(XRON.stringify(data))` deep-equals the original, every time.
 
 ### Token Reduction Benchmarks (BPE o200k_base)
 

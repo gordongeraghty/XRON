@@ -56,7 +56,7 @@ On local 24B-27B models (I run Gemma 4 26B-A4B and Qwen 3.8 27B in llama-server 
 
 I open-sourced XRON (`gordongeraghty/XRON`, MIT, zero dependencies), a lossless tabular/schema serialisation format and stdio MCP proxy (`npx -y xron-format@latest --wrap`) built specifically around real BPE token boundaries rather than raw byte count:
 
-- Eliminates repeated keys (`@S`), repeated multi-token strings (`@D`), shared URL/email prefixes (`@T`), and long sequential IDs/timestamps (`@X`) while keeping Level 1/2/3 directly readable by 12B-27B models with a 1-line header hint.
+- Eliminates repeated keys (`@S`), repeated multi-token strings (`@D`), shared URL/email prefixes (`@T`), and long sequential IDs/timestamps (`@X`).
 - BPE token-aware `auto` mode: refuses substitutions that shrink characters while inflating BPE tokens (for example, `"Sales"` is 1 token in o200k_base while `"$0"` is 2 tokens; `245` is 1 token while `+1` is 2 tokens), and falls back to raw JSON on small non-repeating objects.
 - Lossless by design, with a CRC32 `@C` checksum and an `@N` row count guard on tables. The fuzz record, including the failures, is in `docs/VERIFICATION.md`.
 

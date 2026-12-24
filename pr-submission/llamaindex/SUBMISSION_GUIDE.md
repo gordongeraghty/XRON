@@ -12,7 +12,7 @@
 | `XRONParser` | `BaseOutputParser` | Parse XRON LLM output → JS objects |
 | `XRONPostprocessor` | `BaseNodePostprocessor` | Compress `TextNode` arrays → XRON in retrieval pipeline |
 
-Both use the `xron-format` npm package. Zero-hallucination guarantee: `XRON.parse(XRON.stringify(data))` deep-equals the original — verified by $N$ cardinality headers and round-trip checksum.
+Both use the `xron-format` npm package. Lossless round trip: `XRON.parse(XRON.stringify(data))` deep-equals the original — verified by $N$ cardinality headers and round-trip checksum.
 
 ---
 
