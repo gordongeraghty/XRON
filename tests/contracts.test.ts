@@ -18,6 +18,8 @@ describe('Unified Package & Ecosystem Manifest Contracts', () => {
 
     expect(pkg.name).toBe('xron-format');
     expect(pkg.dependencies).toEqual({});
+    // npm applies `files` in order, so the exclusion only works after "docs".
+    expect(pkg.files.indexOf('!docs/agents')).toBeGreaterThan(pkg.files.indexOf('docs'));
     expect(serverJson.name).toBe(pkg.mcpName);
     expect(serverJson.version).toBe(pkg.version);
     expect(serverJson.packages[0].identifier).toBe(pkg.name);
