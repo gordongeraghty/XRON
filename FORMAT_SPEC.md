@@ -1,8 +1,10 @@
-# XRON Format Specification (v0.4.0)
+# XRON Format Specification (v0.7.0)
 
 **Extensible Reduced Object Notation (XRON)** is a lossless, BPE-aligned data serialization format designed specifically for the Model Context Protocol (MCP) and LLM context window optimization. It eliminates redundancy across nine compression layers, reducing token count by roughly 50% on typical business records and up to 80% on wide tables with repeated values — see [BENCHMARKS.md](BENCHMARKS.md) for measured figures by data shape, and [docs/VERIFICATION.md](docs/VERIFICATION.md) for how the lossless guarantee is tested.
 
-**0.4.0 changes the wire format.** New in this version: the `@X` delta-column header (§2.8), the BigInt `n` marker, date-only values no longer compacted, boolean `1`/`0` restricted to hint-backed fields, and extended quoting rules (§3, Layer 4). A 0.3.x document containing a compacted date-only value decodes as an integer under 0.4.0 — re-encode rather than mixing versions.
+**0.4.0 changed the wire format.** New in 0.4.0: the `@X` delta-column header (§2.8), the BigInt `n` marker, date-only values no longer compacted, boolean `1`/`0` restricted to hint-backed fields, and extended quoting rules (§3, Layer 4). A 0.3.x document containing a compacted date-only value decodes as an integer under 0.4.0 — re-encode rather than mixing versions.
+
+**0.7.0 adds one opt-in encoding:** periodic literal anchors in delta columns (§2.8.1). Default output does not use it.
 
 ---
 
@@ -82,6 +84,43 @@ deliberately left alone was being accumulated onto the previous row.
   inference, and an older decoder skips the unrecognised line.
 
 *Example:* `@X: 0, 2`
+
+#### 2.8.1 Anchored deltas (`@X-10m`, opt-in, v0.7.0+)
+By default only the first row of a delta column is literal, so reading row 900
+means adding up 899 deltas. Two Level 3 encoder options shorten that chain:
+
+| Option | Default | Effect |
+|--------|---------|--------|
+| `deltaAnchorInterval` | `0` (off) | With `N` > 0, every row whose zero-based index is a multiple of `N` is written as a literal value in each delta column. |
+| `deltaMonotonicIntegersOnly` | `false` | Numeric columns are delta-encoded only if every value is an integer (or BigInt) and the column never changes direction. Repeated values are allowed. Date columns are not affected. |
+
+`@X-10m` is the name for using both, with `N` = 10. It is not wire syntax: the
+header is still the plain `@X` column list, and nothing in the document records
+the interval.
+
+- **Reading:** once templates and substring references are expanded, in a column
+  listed in `@X`, a cell with a leading `+` or `-` is a delta. Any other
+  cell is a literal that restarts the running value.
+- **Negative numbers:** a literal `-5` would read as a delta, so when an anchor
+  row holds a negative number the encoder writes a delta there instead.
+- **Older decoders:** numeric anchors decode correctly before 0.7.0. Date columns
+  do not: decoders before 0.7.0 ignore a date anchor and can return wrong dates
+  without an error, even with `strictValidation: true`. Decode anchored
+  documents with 0.7.0 or later.
+
+*Example:* `deltaAnchorInterval: 2, deltaMonotonicIntegersOnly: true`
+```
+@v3
+@C 6fd10b44
+@S A: id, name
+@X: 0
+@N5 A
+1001	Alice
++1	Bob
+1003	Carol
++1	Dan
+1005	Eve
+```
 
 ### 2.9 `@A` — Anonymous 2D Array
 Declares a uniform array-of-arrays (all inner arrays have the same length). Enables positional streaming without named schema fields — just column indices.
@@ -203,7 +242,7 @@ CRC32 checksum (`@C`) appended after the version header. Detects truncation and 
 ## 4. Complexity & Constraints
 
 - **Circular References:** XRON throws if circular objects are detected.
-- **Max Depth:** Default recursion limit is 100 levels.
+- **Max Depth:** Default recursion limit is 64 levels (`maxDepth`).
 - **Ambiguity:** Non-schema data (mixed arrays) falls back to structural unquoted notation (TOON style).
 
 ---
