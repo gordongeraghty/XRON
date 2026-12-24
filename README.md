@@ -41,8 +41,10 @@ Database, BigQuery, Postgres, and Ads MCP tools return pretty JSON packed with r
 
 **Dual-tier output targets** (`HOST_LIMITS`): keep replies at or below `9,500 B` (`bare_hosts_safe_bytes`) for bare hosts, `4,000 B` (`context_mode_safe_bytes`) when `context-mode` is active, and wrap lines to under `1,900` chars (`hasLongLineOverLimit()`) so spilled files survive VS Code `read_file`. Limits verified Dec 22, 2026.
 
-### Anchored monotonic-integer delta mode (`@X-10m`, `v0.6.0`+ extension)
-For long inline tables, pass `{ level: 3, deltaAnchorInterval: 10, deltaMonotonicIntegersOnly: true }`. This emits literal anchor rows every 10 records and applies deltas only to strictly monotonic integer/BigInt columns while keeping volatile floats literal (eligible for `~` repeat markers).
+### Anchored monotonic-integer delta mode (`@X-10m`, `v0.7.0`+ extension)
+For long inline tables, pass `{ level: 3, deltaAnchorInterval: 10, deltaMonotonicIntegersOnly: true }`. This writes a literal anchor row every 10 records. Numeric columns are delta-encoded only when every value is an integer or BigInt and the column never changes direction (repeated values are allowed), so volatile floats stay literal (eligible for `~` repeat markers). Date columns are still delta-encoded and get anchors too.
+
+> **Decode anchored documents with `0.7.0` or later.** Older versions can return wrong dates for anchored date columns without an error. See [FORMAT_SPEC.md, section 2.8.1](FORMAT_SPEC.md#281-anchored-deltas-x-10m-opt-in-v070).
 
 > **Opt-in only.** Monotonic-integer deltas are verified on BPE token count (`o200k_base`). No 2025-2026 study tests anchored deltas for LLM answer accuracy at 100-1,000 rows. Making `@X-10m` the default is `UNVERIFIED_HYPOTHESIS` until trace-replay shows row-900 lookup non-inferiority within `1 pp` of literal XRON on thinking-on and thinking-off models.
 
@@ -73,7 +75,16 @@ Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,5
 
 ## 30-second setup
 
-### 1. Unified Package (`xron-format` v0.6.0, 0 runtime dependencies)
+> **Check the npm version first.** This page describes `xron-format` v0.7.0. A release can reach this repository before it reaches npm, so it may not be there yet when you read this. Run `npm view xron-format version` to check. If that prints an older version, the `npm install` and `npx` commands on this page give you that older version. (`0.4.1` and earlier contain only the library: no CLI, MCP server or subpath exports.) To use the version described here, install from source:
+>
+> ```bash
+> git clone https://github.com/gordongeraghty/XRON.git
+> cd XRON && npm ci && npm run build
+> node dist/bin.js doctor       # use "node <path>/XRON/dist/bin.js" in place of "npx -y xron-format@latest"
+> npm install <path>/XRON       # run in your own project, for the library and subpath imports
+> ```
+
+### 1. Unified Package (`xron-format` v0.7.0, 0 runtime dependencies)
 
 Everything ships in **one** zero-dependency npm package: core library, CLI, dual-mode MCP server, and framework subpath exports:
 
@@ -156,7 +167,7 @@ npx -y xron-format@latest analyze data.json --exact-tokens
 
 ---
 
-## Subpath Exports & Binaries (All in `xron-format` v0.6.0)
+## Subpath Exports & Binaries (All in `xron-format` v0.7.0)
 
 | Entrypoint | Purpose | Runtime Dependencies |
 | :--- | :--- | :--- |

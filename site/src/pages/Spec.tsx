@@ -79,7 +79,7 @@ export default function Spec() {
         </table>
       </Section>
 
-      <Section title="Unified Single-Package API (xron-format v0.6.0)">
+      <Section title="Unified Single-Package API (xron-format v0.7.0)">
         <CodeBlock>{`import { XRON } from 'xron-format'
 import { XRONOutputParser } from 'xron-format/langchain'
 import { XRONDocumentCompressor } from 'xron-format/llamaindex'
