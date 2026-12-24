@@ -27,17 +27,54 @@ describe('Unified Package & Ecosystem Manifest Contracts', () => {
     expect(claudeMarket.plugins[0].version).toBe(pkg.version);
   });
 
-  it('unblocks search & AI crawlers and removes legacy llm.txt block', () => {
+  it('keeps root robots open, blocks indexing on site/, and removes legacy llm.txt', () => {
     expect(fs.existsSync(path.join(ROOT, 'llm.txt'))).toBe(false);
     expect(fs.existsSync(path.join(ROOT, 'llms.txt'))).toBe(true);
     expect(fs.existsSync(path.join(ROOT, 'site/public/llms.txt'))).toBe(true);
 
     const rootRobots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
-    const siteRobots = fs.readFileSync(path.join(ROOT, 'site/public/robots.txt'), 'utf8');
+    const siteRobots = fs
+      .readFileSync(path.join(ROOT, 'site/public/robots.txt'), 'utf8')
+      .replace(/\r\n/g, '\n');
     expect(rootRobots).toContain('Allow: /');
     expect(rootRobots).not.toContain('Disallow: /');
-    expect(siteRobots).toContain('Allow: /');
-    expect(siteRobots).toContain('Sitemap: https://gordongeraghty.github.io/XRON/sitemap.xml');
+    expect(siteRobots).toContain('Disallow: /');
+    expect(siteRobots).not.toContain('Allow: /');
+    expect(siteRobots).not.toContain('Sitemap:');
+    for (const bot of [
+      '*',
+      'GPTBot',
+      'ChatGPT-User',
+      'OAI-SearchBot',
+      'anthropic-ai',
+      'ClaudeBot',
+      'Claude-Web',
+      'Claude-SearchBot',
+      'PerplexityBot',
+      'Google-Extended',
+      'CCBot',
+      'Bytespider',
+      'Amazonbot',
+      'Applebot-Extended',
+      'cohere-ai',
+      'Diffbot',
+      'meta-externalagent',
+    ]) {
+      expect(siteRobots).toContain(`User-agent: ${bot}\nDisallow: /`);
+    }
+
+    const siteVercel = readJson('site/vercel.json');
+    expect(siteVercel.headers).toEqual([
+      {
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai',
+          },
+        ],
+      },
+    ]);
   });
 
   it('verifies Dockerfile entrypoint and README hygiene', () => {
