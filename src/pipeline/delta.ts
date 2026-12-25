@@ -306,6 +306,15 @@ function analyzeNumericColumn(
     return null;
   }
 
+  // Float arithmetic does not always add back (9007199254740991 then 1e-7).
+  // Sum as the decoder does and refuse the column unless every value is exact.
+  // An anchor row restarts from the same number, so this covers anchors too.
+  let rebuilt = parseFloat(String(values[0]));
+  for (let i = 0; i < values.length; i++) {
+    if (i > 0) rebuilt += parseFloat(String(deltas[i - 1]));
+    if (!Object.is(rebuilt, values[i])) return null;
+  }
+
   // Check if all deltas are the same (constant increment)
   const isConstant = deltas.every(d => d === deltas[0]);
 

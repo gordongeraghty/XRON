@@ -484,6 +484,12 @@ const corpus: Record<string, unknown> = {
   ].map(([i, name]) => ({ 'a?b': { name, n: i }, c2: 10n ** 18n + BigInt(i as number) })),
   'substring/literal percent repeated in a column': rows(40, i => ({ id: i, p: `${i} sold at 100% off today` })),
 
+  // ── Deltas that do not add back to the value ──────────────────────────
+  'numeric/small number beside a very large one': [9007199254740991, 1e-7, 1e300, 1e300, 1e300].map(
+    (c1, i) => ({ c1, c2: `2026-06-0${i + 1}T09:30:00.000Z` }),
+  ),
+  'numeric/float column whose sum drifts': rows(40, i => ({ id: i, v: 1000 + i * 0.1 })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)
@@ -536,6 +542,14 @@ describe('XRON round trip under the token cost model', () => {
   it('keeps a literal percent sign next to a substring reference', () => {
     const payload = corpus['substring/literal percent in nested text']
     const decoded = XRON.parse(XRON.stringify(payload, { level: 3, costModel: 'tokens' }))
+    expect(stable(decoded)).toBe(stable(payload))
+  })
+})
+
+describe('XRON anchored deltas', () => {
+  it('keeps numbers whose deltas do not add back exactly', () => {
+    const payload = corpus['numeric/small number beside a very large one']
+    const decoded = XRON.parse(XRON.stringify(payload, { level: 3, deltaAnchorInterval: 2 }))
     expect(stable(decoded)).toBe(stable(payload))
   })
 })
