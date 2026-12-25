@@ -31,7 +31,7 @@ export default function Header({ darkMode, onToggleDark }: HeaderProps) {
               XRON
             </span>
             <span className="hidden sm:inline text-xs font-mono text-gray-400">
-              v0.7.0
+              v0.7.1
             </span>
           </div>
         </NavLink>

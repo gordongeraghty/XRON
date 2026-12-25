@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="XRON v0.7.0 Lossless JSON Token Compressor and MCP Proxy">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="XRON v0.7.1 Lossless JSON Token Compressor and MCP Proxy">
   <defs>
     <pattern id="og-grid" width="40" height="40" patternUnits="userSpaceOnUse">
       <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.75" opacity="0.5"/>
@@ -17,7 +17,7 @@
     </g>
   </g>
   <rect x="192" y="130" width="146" height="36" rx="8" fill="#ff6600" />
-  <text x="265" y="154" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" fill="#0b0f17">XRON v0.7.0</text>
+  <text x="265" y="154" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" fill="#0b0f17">XRON v0.7.1</text>
 
   <text x="120" y="242" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="54" font-weight="800" fill="#f8fafc">Stop Paying Frontier Rates</text>
   <text x="120" y="306" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="54" font-weight="800" fill="#ff6600">for Curly Braces.</text>

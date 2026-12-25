@@ -77,7 +77,7 @@ Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,5
 
 ## 30-second setup
 
-> **Check the npm version first.** This page describes `xron-format` v0.7.0. A release can reach this repository before it reaches npm, so it may not be there yet when you read this. Run `npm view xron-format version` to check. If that prints an older version, the `npm install` and `npx` commands on this page give you that older version. (`0.4.1` and earlier contain only the library: no CLI, MCP server or subpath exports.) To use the version described here, install from source:
+> **Check the npm version first.** This page describes `xron-format` v0.7.1. A release can reach this repository before it reaches npm, so it may not be there yet when you read this. Run `npm view xron-format version` to check. If that prints an older version, the `npm install` and `npx` commands on this page give you that older version. (`0.4.1` and earlier contain only the library: no CLI, MCP server or subpath exports.) To use the version described here, install from source:
 >
 > ```bash
 > git clone https://github.com/gordongeraghty/XRON.git
@@ -86,7 +86,7 @@ Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,5
 > npm install <path>/XRON       # run in your own project, for the library and subpath imports
 > ```
 
-### 1. Unified Package (`xron-format` v0.7.0, 0 runtime dependencies)
+### 1. Unified Package (`xron-format` v0.7.1, 0 runtime dependencies)
 
 Everything ships in **one** zero-dependency npm package: core library, CLI, dual-mode MCP server, and framework subpath exports:
 
@@ -169,7 +169,7 @@ npx -y xron-format@latest analyze data.json --exact-tokens
 
 ---
 
-## Subpath Exports & Binaries (All in `xron-format` v0.7.0)
+## Subpath Exports & Binaries (All in `xron-format` v0.7.1)
 
 | Entrypoint | Purpose | Runtime Dependencies |
 | :--- | :--- | :--- |
