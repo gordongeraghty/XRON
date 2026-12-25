@@ -11,6 +11,7 @@
 
 ### Fixed
 Version 0.4.1 has each of these faults too.
+These were fixed after the v0.7.0 GitHub tag and before the npm release.
 - UUIDs with capital letters came back in lower case at level 3; only lower-case UUIDs are now compacted.
 - A header line or nested object holding U+2028 or U+2029 was not recognised, so values came back as `$n` references or raw text.
 - A line break in a column name corrupted the table.
@@ -18,6 +19,7 @@ Version 0.4.1 has each of these faults too.
 - At level 1, a nested object under a key such as `user_info` or `1st` came back as text.
 - A column template on the first column could leave rows starting with `@`, and those rows were lost.
 - A BigInt field in a nested object made `parse` throw.
+- Columns could be lost or changed for nested text with commas or "+", Windows folders, emoji and other repeated text at the start or end of a column.
 
 ## xron-format 0.6.0 (Unified Single Package)
 

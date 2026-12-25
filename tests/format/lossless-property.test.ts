@@ -28,6 +28,8 @@ const rows = <T>(n: number, fn: (i: number) => T): T[] =>
 
 const dayOf = (i: number) => String((i % 28) + 1).padStart(2, '0')
 
+const GREEK = ['alpha', 'beta', 'gamma', 'delta', 'omega']
+
 const corpus: Record<string, unknown> = {
   // ── Dictionary references either side of the base-62 boundary ─────────
   'dict/120 distinct repeated strings': (() => {
@@ -437,6 +439,39 @@ const corpus: Record<string, unknown> = {
   'numeric/bigint in a nested object': rows(5, i => ({ id: i, o: { b: 5n + BigInt(i), n: i } })),
   'numeric/negative bigint in a nested object': rows(5, i => ({ id: i, o: { b: -5n - BigInt(i), n: i } })),
 
+  // ── Column templates that cut a value in an unsafe place ──────────────
+  // A quote or bracket left open in the remainder swallows the next separator.
+  'tmplsafe/nested quoted text in the first column': rows(40, i => ({
+    user: { phone: `+6140000${1000 + i}`, n: i },
+    city: 'Melbourne',
+    id: i,
+  })),
+  'tmplsafe/nested quoted text in the second column': rows(40, i => ({
+    id: i,
+    user: { phone: `+6140000${1000 + i}`, n: i },
+    city: 'Melbourne',
+  })),
+  'tmplsafe/nested name with a comma': rows(40, i => ({
+    id: i,
+    user: { name: `Smith, J${i}`, n: i },
+    city: 'Melbourne',
+  })),
+  'tmplsafe/nested text with quotes': rows(40, i => ({
+    id: i,
+    to: { t: `say "hi" ${i}`, z: i },
+    city: 'Melbourne',
+  })),
+  // A prefix ending in a backslash escapes the "{}" marker in the @T header.
+  'tmplsafe/Windows folder': rows(40, i => ({ id: i, p: `C:\\data\\${GREEK[i % 5]}${i}.txt` })),
+  'tmplsafe/Windows folder with a comma': rows(40, i => ({ id: i, p: `C:\\data\\${GREEK[i % 5]}${i}, x` })),
+  'tmplsafe/line break then varied text': rows(40, i => ({
+    id: i,
+    p: `Main Street${'\n\r\t'[i % 3]}${GREEK[i % 5]}${i}`,
+  })),
+  'tmplsafe/text holding an escaped placeholder': rows(40, i => ({ id: i, p: `use \\{\\} here ${i}` })),
+  // Prefix and suffix longer than the shortest value.
+  'tmplsafe/overlapping prefix and suffix': rows(40, i => ({ id: i, p: 'a'.repeat(6 + (i % 9)), z: `q${i}` })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)
@@ -456,6 +491,30 @@ describe('XRON round-trip identity property', () => {
         const encoded = XRON.stringify(payload, { level })
         const decoded = XRON.parse(encoded)
         expect(stable(decoded)).toBe(stable(payload))
+      })
+    }
+  }
+})
+
+// A prefix or suffix that cuts an emoji in half leaves lone surrogates, which
+// are destroyed when the document is written as UTF-8.
+describe('XRON round trip through UTF-8 bytes', () => {
+  const emojiCorpus: Record<string, unknown> = {
+    'emoji with a shared first half': rows(40, i => ({
+      id: i,
+      p: `Big Sale ${['😀', '😁', '😂'][i % 3]} ${i}`,
+    })),
+    'emoji at the end with a shared first half': rows(40, i => ({
+      id: i,
+      p: `Big Sale ${i} now ${['😀', '😁'][i % 2]}`,
+      z: `q${i}`,
+    })),
+  }
+  for (const [name, payload] of Object.entries(emojiCorpus)) {
+    for (const level of LEVELS) {
+      it(`${name} @ level ${level}`, () => {
+        const written = Buffer.from(XRON.stringify(payload, { level }), 'utf8').toString('utf8')
+        expect(stable(XRON.parse(written))).toBe(stable(payload))
       })
     }
   }

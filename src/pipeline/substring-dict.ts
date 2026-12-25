@@ -113,6 +113,9 @@ export function buildSubstringDictionary(
     // cell referencing it lost the gap ("has space 18" -> "has space18").
     if (sub !== sub.trim()) continue;
 
+    // Half of a surrogate pair is destroyed when the text is written as UTF-8
+    if (/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/.test(sub)) continue;
+
     // Calculate savings: each occurrence saves (sub.length - refLength) chars
     // refLength is "%N;" = 3 chars for single digit, 4 for double digit (semicolon delimiter)
     const refLength = 3 + (candidates.length >= 10 ? 1 : 0);
