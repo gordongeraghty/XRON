@@ -105,7 +105,7 @@ export function parseVersionHeader(line: string): XronLevel | null {
 export function parseSchemaHeader(
   line: string,
 ): { name: string; fields: string[]; fieldTypes: Map<number, string> } | null {
-  const match = line.match(/^@S\s+(\w+)\s*:\s*(.+)$/);
+  const match = line.match(/^@S\s+(\w+)\s*:\s*(.+)$/s);
   if (!match) return null;
   const name = match[1];
   // Split on commas that are outside quotes — a quoted field name may contain
@@ -173,7 +173,7 @@ export function parseSchemaHeader(
  * Returns array of values or null.
  */
 export function parseDictHeader(line: string): string[] | null {
-  const match = line.match(/^@D\s*:\s*(.+)$/);
+  const match = line.match(/^@D\s*:\s*(.+)$/s);
   if (!match) return null;
   return parseDictValues(match[1]);
 }
@@ -199,7 +199,7 @@ export function formatSubstringDictHeader(values: string[]): string {
  * Reuses the same parsing logic as @D (comma-separated, quote-aware).
  */
 export function parseSubstringDictHeader(line: string): string[] | null {
-  const match = line.match(/^@P\s*:\s*(.+)$/);
+  const match = line.match(/^@P\s*:\s*(.+)$/s);
   if (!match) return null;
   return parseDictValues(match[1]);
 }
@@ -387,7 +387,7 @@ export function formatTemplateHeader(template: ColumnTemplate): string {
  * Parse a column template header: "@T 2: user{}@example.com"
  */
 export function parseTemplateHeader(line: string): ColumnTemplate | null {
-  const match = line.match(/^@T\s+(\d+)\s*:\s*(.+)$/);
+  const match = line.match(/^@T\s+(\d+)\s*:\s*(.+)$/s);
   if (!match) return null;
   const columnIndex = parseInt(match[1], 10);
   const pattern = match[2];

@@ -386,7 +386,7 @@ function parseDataSection(
   }
 
   // Check for schema reference: SchemaName(val1, val2)
-  const schemaRefMatch = firstLine.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/);
+  const schemaRefMatch = firstLine.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
   if (schemaRefMatch) {
     const schemaName = schemaRefMatch[1];
     const schema = schemasByName.get(schemaName);
@@ -502,7 +502,7 @@ function decodeSchemaRows(
       const raw = i < row.length ? row[i].trim() : '';
 
       // Check for nested schema reference
-      const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/);
+      const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
       if (nestedMatch) {
         const nestedSchema = schemasByName.get(nestedMatch[1]);
         if (nestedSchema) {
@@ -570,7 +570,7 @@ function decodeSchemaInstance(
     const raw = i < values.length ? values[i].trim() : '';
 
     // Check for nested schema reference
-    const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/);
+    const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
     if (nestedMatch) {
       const nestedSchema = schemasByName.get(nestedMatch[1]);
       if (nestedSchema) {
@@ -650,7 +650,7 @@ function parseInlineArray(
     if (line === '') continue;
 
     // Check for schema reference
-    const schemaRefMatch = line.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/);
+    const schemaRefMatch = line.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
     if (schemaRefMatch) {
       const schema = schemasByName.get(schemaRefMatch[1]);
       if (schema) {

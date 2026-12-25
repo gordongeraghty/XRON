@@ -382,6 +382,19 @@ const corpus: Record<string, unknown> = {
     }
   }),
 
+  // ── U+2028 and U+2029, which `.` does not match ───────────────────────
+  'linesep/repeated value beside another': rows(40, i => ({
+    n: i + 1,
+    a: i % 2 === 0 ? 'first line\u2028second line' : 'first para\u2029second para',
+    b: `another_repeated_value_${i % 3}`,
+  })),
+  'linesep/in a column name': rows(40, i => ({ 'a\u2028b': i, 'c\u2029d': `repeated_value_${i % 3}` })),
+  'linesep/in a nested object in a table': rows(40, i => ({
+    n: i,
+    o: { a: 'x\u2028y', b: 'p\u2029q', c: i },
+  })),
+  'linesep/in a standalone nested object': { o: { a: 'x\u2028y', b: 1 }, p: { a: 'p\u2029q', b: 2 } },
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)

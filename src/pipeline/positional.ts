@@ -89,7 +89,7 @@ export function decodePositionalRows(
       const raw = i < rawValues.length ? rawValues[i].trim() : '';
 
       // Check for nested schema reference: SchemaName(val1, val2, ...)
-      const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/);
+      const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
       if (nestedMatch) {
         const nestedSchemaName = nestedMatch[1];
         const nestedSchema = findSchemaByName(allSchemas, nestedSchemaName);
