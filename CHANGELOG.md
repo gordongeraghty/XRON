@@ -9,6 +9,16 @@
 ### Changed
 - Updated `README.md` with Q1 2027 verified MCP host caps (VS Code v1.146.0+ `20,480 B`, Codex CLI `10,000 B`, Antigravity `10,240 B`, Copilot CLI v1.0.9+ `30 KB`, Claude Code `50,000 chars / 25,000 tok` + `_meta`, and `mksglu/context-mode` `4,096 B`) and dual-tier payload targets (`9,500 B` / `4,000 B` / `<1,900` chars).
 
+### Fixed
+Version 0.4.1 has each of these faults too.
+- UUIDs with capital letters came back in lower case at level 3; only lower-case UUIDs are now compacted.
+- A header line or nested object holding U+2028 or U+2029 was not recognised, so values came back as `$n` references or raw text.
+- A line break in a column name corrupted the table.
+- Impossible dates and times (`2026-02-31`, `24:00:00`, month 13) came back changed.
+- At level 1, a nested object under a key such as `user_info` or `1st` came back as text.
+- A column template on the first column could leave rows starting with `@`, and those rows were lost.
+- A BigInt field in a nested object made `parse` throw.
+
 ## xron-format 0.6.0 (Unified Single Package)
 
 ### Changed

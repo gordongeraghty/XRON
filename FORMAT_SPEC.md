@@ -203,7 +203,7 @@ Maps frequent string values (e.g., `"Engineering"`) to short pointers (`$0`).
   (`42n`). Without the marker a BigInt and a Number are the same bytes, and the
   decoder was guessing by digit count — `BigInt(42)` returned as the number `42`,
   while the number `1e20` returned as a BigInt.
-- **UUIDs:** 36-char strings → 22-char Base62 headers (`^`).
+- **UUIDs:** lower-case UUIDs, 36-char strings → 22-char Base62 headers (`^`).
 
 ### Layer 4b: Quoting rules
 A value is quoted when leaving it bare would let the parser mis-read the
