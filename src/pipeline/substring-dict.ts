@@ -227,8 +227,15 @@ export function applySubstringRefs(
       const cell = row[j];
 
       // Skip special values
-      if (!cell || cell === '-' || cell === '~' || cell.startsWith('$') || cell.startsWith('+')) {
+      if (!cell || cell === '-' || cell === '~') {
         newRow[j] = cell;
+        continue;
+      }
+
+      // No substitution in references and deltas. Plain text can also start this
+      // way, after a column template, and the decoder halves every "%%".
+      if (cell.startsWith('$') || cell.startsWith('+')) {
+        newRow[j] = cell.replace(/%/g, '%%');
         continue;
       }
 

@@ -503,6 +503,17 @@ const corpus: Record<string, unknown> = {
   'keyname/one key that looks like two': [{ 'a,b': 1 }, { a: 1, b: 2 }, { a: 3, b: 4 }],
   'keyname/nested key that looks like two': [{ o: { a: 1, b: 2 } }, { o: { a: 3, b: 4 } }, { o: { 'a,b': 5 } }],
 
+  // ── "%" in text that starts like a reference ──────────────────────────
+  // A column template can leave a remainder starting with "+" or "$".
+  'substring/percent after a plus': ['+5%%', '0', '1'].map((v, i) => ({
+    a: `Tax: ${v}`,
+    b: `${i + 1} order shipped ${'xyz'[i]}`,
+  })),
+  'substring/percent after a dollar': ['$5%%', '0', '1'].map((v, i) => ({
+    a: `Tax: ${v}`,
+    b: `${i + 1} order shipped ${'xyz'[i]}`,
+  })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)
