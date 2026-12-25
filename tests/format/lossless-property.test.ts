@@ -28,6 +28,8 @@ const rows = <T>(n: number, fn: (i: number) => T): T[] =>
 
 const dayOf = (i: number) => String((i % 28) + 1).padStart(2, '0')
 
+const GREEK = ['alpha', 'beta', 'gamma', 'delta', 'omega']
+
 const corpus: Record<string, unknown> = {
   // ── Dictionary references either side of the base-62 boundary ─────────
   'dict/120 distinct repeated strings': (() => {
@@ -367,6 +369,165 @@ const corpus: Record<string, unknown> = {
   'array2d/cells holding arrays': [[[1, 2], [3, 4]], [[5, 6], [7, 8]]],
   'array2d/mixed scalar and object cells': [[{ a: 1 }, 2], [{ a: 3 }, 4]],
 
+  // ── UUIDs written with capital letters ────────────────────────────────
+  // Base62 packs the 128-bit number only, so the case of the hex digits is lost.
+  'uuidcase/bare upper case': '550E8400-E29B-41D4-A716-446655440000',
+  'uuidcase/one object': {
+    upper: '550E8400-E29B-41D4-A716-446655440000',
+    mixed: '550e8400-E29B-41d4-a716-446655440000',
+  },
+  'uuidcase/120 unique rows': rows(120, i => {
+    const tail = i.toString(16).padStart(12, '0')
+    return {
+      upper: `550E8400-E29B-41D4-A716-${tail.toUpperCase()}`,
+      mixed: `6ba7b810-9DAD-11d1-80B4-${tail}`,
+    }
+  }),
+
+  // ── U+2028 and U+2029, which `.` does not match ───────────────────────
+  'linesep/repeated value beside another': rows(40, i => ({
+    n: i + 1,
+    a: i % 2 === 0 ? 'first line\u2028second line' : 'first para\u2029second para',
+    b: `another_repeated_value_${i % 3}`,
+  })),
+  'linesep/in a column name': rows(40, i => ({ 'a\u2028b': i, 'c\u2029d': `repeated_value_${i % 3}` })),
+  'linesep/in a nested object in a table': rows(40, i => ({
+    n: i,
+    o: { a: 'x\u2028y', b: 'p\u2029q', c: i },
+  })),
+  'linesep/in a standalone nested object': { o: { a: 'x\u2028y', b: 1 }, p: { a: 'p\u2029q', b: 2 } },
+
+  // ── Line breaks and tabs in a name ────────────────────────────────────
+  'keyname/newline in column name': rows(3, i => ({ 'a\nb': i, c: i + 1 })),
+  'keyname/carriage return in column name': rows(3, i => ({ 'a\rb': i, c: i + 1 })),
+  'keyname/tab in column name': rows(3, i => ({ 'a\tb': i, c: i + 1 })),
+  'keyname/newline, return and tab in object keys': { 'a\nb': 1, 'c\rd': 2, 'e\tf': 3 },
+  'keyname/line break in a nested object key': { o: { 'a\nb': 1, c: 2 }, p: 3 },
+
+  // ── Text shaped like a date that names no real date ───────────────────
+  'baddate/31 February in a date column': rows(41, i => ({
+    n: i + 1,
+    ts: i === 40 ? '2026-02-31' : new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10),
+  })),
+  'baddate/24:00:00 in a timestamp column': rows(41, i => ({
+    n: i + 1,
+    ts: i === 40
+      ? '2026-01-01T24:00:00Z'
+      : new Date(Date.UTC(2026, 0, 1) + i * 3600000).toISOString().replace('.000Z', 'Z'),
+  })),
+  ...Object.fromEntries(
+    ['2026-13-01', '2026-00-01', '2026-01-00', '2026-01-32'].flatMap(day => [
+      [`baddate/${day} as one datetime`, { ts: `${day}T10:00:00Z` }],
+      [`baddate/${day} datetimes in a table`, rows(40, i => ({ n: i + 1, ts: `${day}T10:00:00Z` }))],
+    ]),
+  ),
+
+  // ── Schema names guessed from a key the decoder does not accept ───────
+  'schemaname/underscore in a nested object key': rows(5, i => ({ id: i, user_info: { a: i, b: i + 1 } })),
+  'schemaname/leading digit in a nested object key': rows(5, i => ({ id: i, '1st': { a: i, b: i + 1 } })),
+  'schemaname/underscore in an array key': {
+    user_infos: [{ id: 1, o: { p: 1, q: 2 } }, { id: 2, o: { p: 3, q: 4 } }],
+  },
+
+  // ── A first-column template that leaves a row starting with "@" ───────
+  'template/first column residual starts with @': rows(40, i => ({
+    email: `user${i || ''}@${'abc'[i % 3]}.com`,
+    n: i,
+  })),
+
+  // ── BigInt inside a nested object in a table ──────────────────────────
+  'numeric/bigint in a nested object': rows(5, i => ({ id: i, o: { b: 5n + BigInt(i), n: i } })),
+  'numeric/negative bigint in a nested object': rows(5, i => ({ id: i, o: { b: -5n - BigInt(i), n: i } })),
+
+  // ── Column templates that cut a value in an unsafe place ──────────────
+  // A quote or bracket left open in the remainder swallows the next separator.
+  'tmplsafe/nested quoted text in the first column': rows(40, i => ({
+    user: { phone: `+6140000${1000 + i}`, n: i },
+    city: 'Melbourne',
+    id: i,
+  })),
+  'tmplsafe/nested quoted text in the second column': rows(40, i => ({
+    id: i,
+    user: { phone: `+6140000${1000 + i}`, n: i },
+    city: 'Melbourne',
+  })),
+  'tmplsafe/nested name with a comma': rows(40, i => ({
+    id: i,
+    user: { name: `Smith, J${i}`, n: i },
+    city: 'Melbourne',
+  })),
+  'tmplsafe/nested text with quotes': rows(40, i => ({
+    id: i,
+    to: { t: `say "hi" ${i}`, z: i },
+    city: 'Melbourne',
+  })),
+  // A prefix ending in a backslash escapes the "{}" marker in the @T header.
+  'tmplsafe/Windows folder': rows(40, i => ({ id: i, p: `C:\\data\\${GREEK[i % 5]}${i}.txt` })),
+  'tmplsafe/Windows folder with a comma': rows(40, i => ({ id: i, p: `C:\\data\\${GREEK[i % 5]}${i}, x` })),
+  'tmplsafe/line break then varied text': rows(40, i => ({
+    id: i,
+    p: `Main Street${'\n\r\t'[i % 3]}${GREEK[i % 5]}${i}`,
+  })),
+  'tmplsafe/text holding an escaped placeholder': rows(40, i => ({ id: i, p: `use \\{\\} here ${i}` })),
+  // Prefix and suffix longer than the shortest value.
+  'tmplsafe/overlapping prefix and suffix': rows(40, i => ({ id: i, p: 'a'.repeat(6 + (i % 9)), z: `q${i}` })),
+
+  // ── A substring that takes a bracket out of quoted text ───────────────
+  'substring/bracket inside quoted nested text': ['a,b41', 'x)', 'x)', 'x)'].map((name, i) => ({
+    o: { name, n: i },
+    z: i,
+  })),
+
+  // ── A substring that starts inside an escaped "%%" ────────────────────
+  'substring/literal percent in nested text': [
+    [20, 'user%1;'], [21, 'user%1;'], [27, 'user19%1;'],
+  ].map(([i, name]) => ({ 'a?b': { name, n: i }, c2: 10n ** 18n + BigInt(i as number) })),
+  'substring/literal percent repeated in a column': rows(40, i => ({ id: i, p: `${i} sold at 100% off today` })),
+
+  // ── Deltas that do not add back to the value ──────────────────────────
+  'numeric/small number beside a very large one': [9007199254740991, 1e-7, 1e300, 1e300, 1e300].map(
+    (c1, i) => ({ c1, c2: `2026-06-0${i + 1}T09:30:00.000Z` }),
+  ),
+  'numeric/float column whose sum drifts': rows(40, i => ({ id: i, v: 1000 + i * 0.1 })),
+
+  // ── Nested objects under one-letter keys ──────────────────────────────
+  // Level 1 guesses the names "C" and "D", which are also short schema names.
+  'nested/under one-letter keys': rows(40, i => ({ c: { x: i, y: 2 }, d: { p: 3, q: i } })),
+  'nested/under keys that are each other\'s schema name': rows(3, i => ({
+    b: { x: i, y: 2 },
+    a: { p: 3, q: i },
+  })),
+
+  // ── Key sets that join to the same text ───────────────────────────────
+  'keyname/two key sets that differ by where the comma is': [{ 'a,b': 1, c: 2 }, { a: 3, 'b,c': 4 }],
+  'keyname/one key that looks like two': [{ 'a,b': 1 }, { a: 1, b: 2 }, { a: 3, b: 4 }],
+  'keyname/nested key that looks like two': [{ o: { a: 1, b: 2 } }, { o: { a: 3, b: 4 } }, { o: { 'a,b': 5 } }],
+
+  // ── "%" in text that starts like a reference ──────────────────────────
+  // A column template can leave a remainder starting with "+" or "$".
+  'substring/percent after a plus': ['+5%%', '0', '1'].map((v, i) => ({
+    a: `Tax: ${v}`,
+    b: `${i + 1} order shipped ${'xyz'[i]}`,
+  })),
+  'substring/percent after a dollar': ['$5%%', '0', '1'].map((v, i) => ({
+    a: `Tax: ${v}`,
+    b: `${i + 1} order shipped ${'xyz'[i]}`,
+  })),
+
+  // ── A column mixing BigInt and Number ─────────────────────────────────
+  'numeric/bigint and number in one column': [{ v: 1n, w: 0 }, { v: 2, w: 0 }, { v: 3n, w: 0 }],
+  'numeric/large bigint and number in one column': rows(40, i => ({
+    v: i % 2 ? 9007199254740993n + BigInt(i) : i,
+    w: 0,
+  })),
+
+  // Repeated text that goes into the substring dictionary, so U+2028 ends up
+  // on the @P header line.
+  'linesep/in a substring dictionary entry': rows(40, i => ({
+    id: i,
+    p: `${i} great offer\u2028ends soon ${i * 7}`,
+  })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)
@@ -389,6 +550,51 @@ describe('XRON round-trip identity property', () => {
       })
     }
   }
+})
+
+// A prefix or suffix that cuts an emoji in half leaves lone surrogates, which
+// are destroyed when the document is written as UTF-8.
+describe('XRON round trip through UTF-8 bytes', () => {
+  const emojiCorpus: Record<string, unknown> = {
+    'emoji with a shared first half': rows(40, i => ({
+      id: i,
+      p: `Big Sale ${['😀', '😁', '😂'][i % 3]} ${i}`,
+    })),
+    'emoji at the end with a shared first half': rows(40, i => ({
+      id: i,
+      p: `Big Sale ${i} now ${['😀', '😁'][i % 2]}`,
+      z: `q${i}`,
+    })),
+    // U+1F600 and U+1FA00 share a second half, which a suffix must not start on
+    'emoji at the start with a shared second half': ['😀', '🨀', '😀', '🨀'].map((e, i) => ({
+      a: `${i + 1}${e} done today`,
+      n: i,
+    })),
+  }
+  for (const [name, payload] of Object.entries(emojiCorpus)) {
+    for (const level of LEVELS) {
+      it(`${name} @ level ${level}`, () => {
+        const written = Buffer.from(XRON.stringify(payload, { level }), 'utf8').toString('utf8')
+        expect(stable(XRON.parse(written))).toBe(stable(payload))
+      })
+    }
+  }
+})
+
+describe('XRON round trip under the token cost model', () => {
+  it('keeps a literal percent sign next to a substring reference', () => {
+    const payload = corpus['substring/literal percent in nested text']
+    const decoded = XRON.parse(XRON.stringify(payload, { level: 3, costModel: 'tokens' }))
+    expect(stable(decoded)).toBe(stable(payload))
+  })
+})
+
+describe('XRON anchored deltas', () => {
+  it('keeps numbers whose deltas do not add back exactly', () => {
+    const payload = corpus['numeric/small number beside a very large one']
+    const decoded = XRON.parse(XRON.stringify(payload, { level: 3, deltaAnchorInterval: 2 }))
+    expect(stable(decoded)).toBe(stable(payload))
+  })
 })
 
 describe('XRON dictionary reference encoding', () => {

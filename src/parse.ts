@@ -192,7 +192,7 @@ function parseDocument(input: string, strict = false): XronDocument {
             fullName: s.name,
             fields: s.fields,
             // Order-sensitive, matching how the encoder computes signatures.
-            signature: s.fields.join(','),
+            signature: JSON.stringify(s.fields),
             frequency: 0,
             nestedSchemas: new Map(),
             fieldTypes: s.fieldTypes as Map<number, 'boolean' | 'number' | 'string' | 'null' | 'date' | 'mixed' | 'bigint'>,
@@ -386,7 +386,7 @@ function parseDataSection(
   }
 
   // Check for schema reference: SchemaName(val1, val2)
-  const schemaRefMatch = firstLine.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/);
+  const schemaRefMatch = firstLine.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
   if (schemaRefMatch) {
     const schemaName = schemaRefMatch[1];
     const schema = schemasByName.get(schemaName);
@@ -502,7 +502,7 @@ function decodeSchemaRows(
       const raw = i < row.length ? row[i].trim() : '';
 
       // Check for nested schema reference
-      const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/);
+      const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
       if (nestedMatch) {
         const nestedSchema = schemasByName.get(nestedMatch[1]);
         if (nestedSchema) {
@@ -570,7 +570,7 @@ function decodeSchemaInstance(
     const raw = i < values.length ? values[i].trim() : '';
 
     // Check for nested schema reference
-    const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/);
+    const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
     if (nestedMatch) {
       const nestedSchema = schemasByName.get(nestedMatch[1]);
       if (nestedSchema) {
@@ -584,7 +584,9 @@ function decodeSchemaInstance(
     // BigInt: intercept before type-decoding to preserve full precision
     const fieldType = schema.fieldTypes.get(i);
     if (fieldType === 'bigint') {
-      obj[field] = (raw === '' || raw === '-' || raw === 'null') ? null : BigInt(raw);
+      obj[field] = (raw === '' || raw === '-' || raw === 'null')
+        ? null
+        : BigInt(raw.endsWith('n') ? raw.slice(0, -1) : raw);
       continue;
     }
 
@@ -650,7 +652,7 @@ function parseInlineArray(
     if (line === '') continue;
 
     // Check for schema reference
-    const schemaRefMatch = line.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/);
+    const schemaRefMatch = line.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
     if (schemaRefMatch) {
       const schema = schemasByName.get(schemaRefMatch[1]);
       if (schema) {

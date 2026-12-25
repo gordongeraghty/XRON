@@ -124,6 +124,9 @@ export function analyzeDeltaColumns(
       values[r] = rows[r][col];
     }
 
+    // The decoder returns a delta column as BigInt only when the header says so
+    if (schema.fieldTypes.get(col) !== 'bigint' && values.some(v => typeof v === 'bigint')) continue;
+
     // Check for temporal (ISO date string) sequential pattern first
     const temporalInfo = analyzeTemporalColumn(values, col);
     if (temporalInfo) {
@@ -169,6 +172,12 @@ function analyzeTemporalColumn(
 
   // Verify all parsed correctly
   if (epochs.some(e => isNaN(e))) return null;
+
+  // Date rolls 31 February and 24:00:00 over to the next day, so the decoder
+  // would rebuild different text. Refuse the column unless every value survives.
+  if (epochs.some((e, r) => !new Date(e * 1000).toISOString().startsWith((values[r] as string).slice(0, 19)))) {
+    return null;
+  }
 
   // Calculate deltas
   const deltas: number[] = [];
@@ -298,6 +307,15 @@ function analyzeNumericColumn(
   }
   if (monotonicIntegersOnly && !(deltas.every(d => d >= 0) || deltas.every(d => d <= 0))) {
     return null;
+  }
+
+  // Float arithmetic does not always add back (9007199254740991 then 1e-7).
+  // Sum as the decoder does and refuse the column unless every value is exact.
+  // An anchor row restarts from the same number, so this covers anchors too.
+  let rebuilt = parseFloat(String(values[0]));
+  for (let i = 0; i < values.length; i++) {
+    if (i > 0) rebuilt += parseFloat(String(deltas[i - 1]));
+    if (!Object.is(rebuilt, values[i])) return null;
   }
 
   // Check if all deltas are the same (constant increment)

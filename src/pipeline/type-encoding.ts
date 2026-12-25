@@ -23,7 +23,9 @@ import { escapeValue, needsQuoting } from '../format/escape.js';
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
 // UUID v4 pattern
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Lower case only: Base62 stores the number, not the case of the hex digits, so
+// a UUID with capital letters would come back lower-cased. It stays plain text.
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
  * Encode a primitive value to its most compact XRON string representation.
@@ -61,7 +63,8 @@ export function encodeTypedValue(
   // String
   if (typeof value === 'string') {
     // Level 2+: Compact date encoding
-    if (level >= 2 && ISO_DATE_REGEX.test(value)) {
+    // The decoder expands only a real month and day, so compact nothing else.
+    if (level >= 2 && ISO_DATE_REGEX.test(value) && isCompactDate(value.slice(0, 10).replace(/-/g, ''))) {
       return compactDate(value);
     }
 

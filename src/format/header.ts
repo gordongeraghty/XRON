@@ -39,14 +39,19 @@ export function formatSchemaHeader(
     // pattern (\w+) cannot express — anything with a space — was left glued on
     // as part of the key. Quote the name in all of those cases; the hint then
     // sits outside the quotes where it is unambiguous.
+    // A raw line break would also end the single-line header early.
     const needsQuote =
-      /[",]/.test(f) ||
+      /[",\n\r]/.test(f) ||
       /\?[bnsdi]$/.test(f) ||
       (suffix !== '' && !/^\w+$/.test(f)) ||
       f !== f.trim() ||
       f === '';
     const encoded = needsQuote
-      ? `"${f.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+      ? `"${f
+          .replace(/\\/g, '\\\\')
+          .replace(/"/g, '\\"')
+          .replace(/\n/g, '\\n')
+          .replace(/\r/g, '\\r')}"`
       : f;
     return `${encoded}${suffix}`;
   }).join(', ');
@@ -105,7 +110,7 @@ export function parseVersionHeader(line: string): XronLevel | null {
 export function parseSchemaHeader(
   line: string,
 ): { name: string; fields: string[]; fieldTypes: Map<number, string> } | null {
-  const match = line.match(/^@S\s+(\w+)\s*:\s*(.+)$/);
+  const match = line.match(/^@S\s+(\w+)\s*:\s*(.+)$/s);
   if (!match) return null;
   const name = match[1];
   // Split on commas that are outside quotes — a quoted field name may contain
@@ -146,7 +151,11 @@ export function parseSchemaHeader(
       let j = 1;
       for (; j < raw.length; j++) {
         const ch = raw[j];
-        if (ch === '\\' && j + 1 < raw.length) { buf += raw[++j]; continue; }
+        if (ch === '\\' && j + 1 < raw.length) {
+          const next = raw[++j];
+          buf += next === 'n' ? '\n' : next === 'r' ? '\r' : next;
+          continue;
+        }
         if (ch === '"') break;
         buf += ch;
       }
@@ -173,7 +182,7 @@ export function parseSchemaHeader(
  * Returns array of values or null.
  */
 export function parseDictHeader(line: string): string[] | null {
-  const match = line.match(/^@D\s*:\s*(.+)$/);
+  const match = line.match(/^@D\s*:\s*(.+)$/s);
   if (!match) return null;
   return parseDictValues(match[1]);
 }
@@ -199,7 +208,7 @@ export function formatSubstringDictHeader(values: string[]): string {
  * Reuses the same parsing logic as @D (comma-separated, quote-aware).
  */
 export function parseSubstringDictHeader(line: string): string[] | null {
-  const match = line.match(/^@P\s*:\s*(.+)$/);
+  const match = line.match(/^@P\s*:\s*(.+)$/s);
   if (!match) return null;
   return parseDictValues(match[1]);
 }
@@ -387,7 +396,7 @@ export function formatTemplateHeader(template: ColumnTemplate): string {
  * Parse a column template header: "@T 2: user{}@example.com"
  */
 export function parseTemplateHeader(line: string): ColumnTemplate | null {
-  const match = line.match(/^@T\s+(\d+)\s*:\s*(.+)$/);
+  const match = line.match(/^@T\s+(\d+)\s*:\s*(.+)$/s);
   if (!match) return null;
   const columnIndex = parseInt(match[1], 10);
   const pattern = match[2];

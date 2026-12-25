@@ -171,7 +171,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 | `false` | `false` | `0` | `0` |
 | Number | Unquoted string | Same | Same |
 | ISO date string | Quoted | Remove separators (`20260401`) | Same as L2 |
-| UUID | Quoted | Quoted | `^` + Base62 (~22 chars) |
+| UUID (lower-case) | Unquoted | Unquoted | `^` + Base62 (~22 chars) |
 | Safe string | Unquoted | Unquoted | Unquoted |
 | Unsafe string | Quoted with `\"` escaping | Same | Same |
 
@@ -179,7 +179,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 **Date compaction:** ISO dates like `2026-04-01T14:30:00Z` become `20260401T143000Z` -- removing dashes and colons saves 3-5 tokens per date.
 
-**UUID compression:** UUIDs are converted from 36-character hex-with-dashes to a `^`-prefixed Base62 string of approximately 22 characters. The `^` prefix disambiguates UUID values from other strings during parsing.
+**UUID compression:** lower-case UUIDs are converted from 36-character hex-with-dashes to a `^`-prefixed Base62 string of approximately 22 characters. The `^` prefix disambiguates UUID values from other strings during parsing. UUIDs with capital letters stay plain text, because Base62 cannot carry their case.
 
 **String quoting rules** (`format/escape.ts`): Strings are unquoted by default (saving 2 tokens for the quote pair). Quoting is applied only when the value contains commas, newlines, leading/trailing spaces, starts with a special prefix (`$`, `+`, `*`, `~`, `@`, `-`), looks like a number, or matches a reserved word (`true`, `false`, `null`).
 

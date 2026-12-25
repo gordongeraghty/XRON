@@ -9,6 +9,20 @@
 ### Changed
 - Updated `README.md` with Q1 2027 verified MCP host caps (VS Code v1.146.0+ `20,480 B`, Codex CLI `10,000 B`, Antigravity `10,240 B`, Copilot CLI v1.0.9+ `30 KB`, Claude Code `50,000 chars / 25,000 tok` + `_meta`, and `mksglu/context-mode` `4,096 B`) and dual-tier payload targets (`9,500 B` / `4,000 B` / `<1,900` chars).
 
+### Fixed
+Version 0.4.1 has most of these faults too.
+These were fixed after the v0.7.0 GitHub tag and before the npm release.
+- UUIDs with capital letters came back in lower case at level 3; only lower-case UUIDs are now compacted.
+- A header line or nested object holding U+2028 or U+2029 was not recognised, so values came back as `$n` references or raw text.
+- A line break in a column name corrupted the table.
+- Impossible dates and times (`2026-02-31`, `24:00:00`, month 13) came back changed.
+- At level 1, a nested object under a key such as `user_info` or `1st` came back as text.
+- A column template on the first column could leave rows starting with `@`, and those rows were lost.
+- A BigInt field in a nested object made `parse` throw.
+- Columns could be lost or changed for nested text with commas or "+", Windows folders, emoji and other repeated text at the start or end of a column.
+- At level 3 (and `auto`), shortening repeated text could break a row or change text holding `%`, and number deltas could lose a small value beside a very large one.
+- Objects under one-letter keys came back as nulls, keys holding commas could take another object's fields, `%` after `$` or `+` could change, and a column mixing BigInt and Number lost the BigInt type.
+
 ## xron-format 0.6.0 (Unified Single Package)
 
 ### Changed

@@ -113,6 +113,13 @@ export function buildSubstringDictionary(
     // cell referencing it lost the gap ("has space 18" -> "has space18").
     if (sub !== sub.trim()) continue;
 
+    // Cells are matched after every "%" is doubled, and the entry is put back as
+    // written, so one holding "%" would split a "%%" pair or double the sign.
+    if (sub.includes('%')) continue;
+
+    // Half of a surrogate pair is destroyed when the text is written as UTF-8
+    if (/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/.test(sub)) continue;
+
     // Calculate savings: each occurrence saves (sub.length - refLength) chars
     // refLength is "%N;" = 3 chars for single digit, 4 for double digit (semicolon delimiter)
     const refLength = 3 + (candidates.length >= 10 ? 1 : 0);
@@ -171,6 +178,29 @@ export function buildSubstringDictionary(
 }
 
 /**
+ * What splitRow knows after reading this text: inside quotes or not, bracket
+ * depth, and whether a backslash is waiting to escape the next character.
+ */
+function splitState(s: string): string {
+  let inQuotes = false;
+  let depth = 0;
+  let isEscaped = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && !isEscaped) { isEscaped = true; continue; }
+    if (ch === '"' && !isEscaped) {
+      inQuotes = !inQuotes;
+    } else if (!inQuotes && (ch === '(' || ch === '[' || ch === '{')) {
+      depth++;
+    } else if (!inQuotes && (ch === ')' || ch === ']' || ch === '}')) {
+      depth--;
+    }
+    isEscaped = false;
+  }
+  return `${inQuotes},${depth},${isEscaped}`;
+}
+
+/**
  * Apply substring dictionary references to a 2D cell array.
  * For each cell, find the first matching substring and replace it with %N.
  * Only ONE replacement per cell (no nested refs).
@@ -197,8 +227,15 @@ export function applySubstringRefs(
       const cell = row[j];
 
       // Skip special values
-      if (!cell || cell === '-' || cell === '~' || cell.startsWith('$') || cell.startsWith('+')) {
+      if (!cell || cell === '-' || cell === '~') {
         newRow[j] = cell;
+        continue;
+      }
+
+      // No substitution in references and deltas. Plain text can also start this
+      // way, after a column template, and the decoder halves every "%%".
+      if (cell.startsWith('$') || cell.startsWith('+')) {
+        newRow[j] = cell.replace(/%/g, '%%');
         continue;
       }
 
@@ -212,7 +249,12 @@ export function applySubstringRefs(
       let replaced = false;
       for (const entry of sorted) {
         const idx = escaped.indexOf(entry.value);
-        if (idx !== -1) {
+        // A substring can be balanced on its own and still not in its cell, where
+        // some of its brackets sit inside quotes. Skip it if the row would then
+        // split differently.
+        if (idx !== -1 &&
+          splitState(escaped.slice(0, idx + entry.value.length)) ===
+          splitState(`${escaped.slice(0, idx)}%${entry.index};`)) {
           // Replace the FIRST occurrence only — use %N; format (semicolon-terminated)
           // to prevent ambiguity when the next character after the ref is a digit
           newRow[j] = escaped.slice(0, idx) + '%' + entry.index + ';' + escaped.slice(idx + entry.value.length);

@@ -47,11 +47,17 @@ export function detectColumnTemplates(
     // Skip columns where all values are the same (dictionary should handle these)
     if (values.every(v => v === values[0])) continue;
 
-    // Find longest common prefix
-    const prefix = longestCommonPrefix(values);
+    // Find longest common prefix. Never cut a surrogate pair in half, or end on
+    // a backslash: it would make the decoder read the "{}" marker as escaped.
+    const prefix = longestCommonPrefix(values)
+      .replace(/[\uD800-\uDBFF]$/, '')
+      .replace(/\\+$/, '');
 
-    // Find longest common suffix (reverse the strings, find prefix, reverse back)
-    const suffix = longestCommonSuffix(values);
+    // Find longest common suffix, not starting on the second half of a pair
+    const suffix = longestCommonSuffix(values).replace(/^[\uDC00-\uDFFF]/, '');
+
+    // The @T header cannot carry these four characters literally
+    if (prefix.includes('\\{\\}') || suffix.includes('\\{\\}')) continue;
 
     // Calculate savings
     const savedPerRow = prefix.length + suffix.length;
@@ -64,6 +70,8 @@ export function detectColumnTemplates(
       // prefix "B(city" and suffix ")" leaves "0, c0", so the row re-splits into
       // too many fields and every later column reads the wrong cell.
       const unsafe = values.some(v => {
+        // Prefix and suffix that overlap would expand to a longer value
+        if (v.length < prefix.length + suffix.length) return true;
         const endIdx = suffix.length > 0 ? v.length - suffix.length : v.length;
         const residual = v.slice(prefix.length, endIdx);
         // splitRow trims every cell, so a residual that starts or ends with
@@ -76,6 +84,8 @@ export function detectColumnTemplates(
         // cell instead of two and every column after it reads the wrong value.
         // An interior empty cell is flanked by separators, so it is safe.
         if (residual === '' && (col === 0 || col === numCols - 1)) return true;
+        // A row that starts with "@" is read as a header line and is lost.
+        if (col === 0 && residual.startsWith('@')) return true;
         return hasUnsafeDelimiterAtDepthZero(residual);
       });
       if (!unsafe) {
@@ -149,7 +159,8 @@ export function expandColumnTemplates(
  * Mirrors splitRow's quote/bracket tracking, so the answer matches how the
  * decoder will actually split the row. Both ',' and '\t' are checked
  * regardless of level: over-inclusive only ever skips a template that was
- * already unsafe, never misses one.
+ * already unsafe, never misses one. An open quote or bracket is unsafe too:
+ * it would swallow the next separator.
  */
 function hasUnsafeDelimiterAtDepthZero(s: string): boolean {
   let inQuotes = false;
@@ -169,7 +180,7 @@ function hasUnsafeDelimiterAtDepthZero(s: string): boolean {
     }
     isEscaped = false;
   }
-  return false;
+  return inQuotes || depth !== 0;
 }
 
 /** Find the longest common prefix of an array of strings */
@@ -188,7 +199,12 @@ function longestCommonPrefix(strs: string[]): string {
 /** Find the longest common suffix of an array of strings */
 function longestCommonSuffix(strs: string[]): string {
   if (strs.length === 0) return '';
-  const reversed = strs.map(s => [...s].reverse().join(''));
-  const revPrefix = longestCommonPrefix(reversed);
-  return [...revPrefix].reverse().join('');
+  let suffix = strs[0];
+  for (let i = 1; i < strs.length; i++) {
+    while (!strs[i].endsWith(suffix)) {
+      suffix = suffix.slice(1);
+      if (suffix === '') return '';
+    }
+  }
+  return suffix;
 }
