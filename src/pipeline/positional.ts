@@ -200,7 +200,7 @@ function findSchemaByName(
   name: string,
 ): SchemaDefinition | null {
   for (const [, schema] of schemas) {
-    if (schema.name === name || schema.fullName === name) {
+    if (schema.name === name) {
       return schema;
     }
   }

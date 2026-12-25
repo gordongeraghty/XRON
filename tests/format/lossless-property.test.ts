@@ -490,6 +490,14 @@ const corpus: Record<string, unknown> = {
   ),
   'numeric/float column whose sum drifts': rows(40, i => ({ id: i, v: 1000 + i * 0.1 })),
 
+  // ── Nested objects under one-letter keys ──────────────────────────────
+  // Level 1 guesses the names "C" and "D", which are also short schema names.
+  'nested/under one-letter keys': rows(40, i => ({ c: { x: i, y: 2 }, d: { p: 3, q: i } })),
+  'nested/under keys that are each other\'s schema name': rows(3, i => ({
+    b: { x: i, y: 2 },
+    a: { p: 3, q: i },
+  })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)
