@@ -16,7 +16,9 @@ import { describe, it, expect, vi } from 'vitest'
 import { XRON } from '../../src/index.js'
 import type { XronOptions } from '../../src/types.js'
 
-const SEEDS = [1, 2, 3, 4, 5, 6]
+// Chosen from 1-80: between them they catch each silent change fixed so far
+// when its fix is undone. Changing the generator changes what each seed finds.
+const SEEDS = [4, 7, 12, 34, 38, 54]
 const CASES_PER_SEED = 250
 const MAX_ROWS = 70
 
@@ -140,6 +142,12 @@ function valueKinds({ int, pick }: Random): Record<string, () => unknown> {
     handle: () => `user${pick(['', int(40)])}${pick(['@a.com', '@b.org', '@c.net', '$x', '~x', '%1;', ' (x)'])}`,
     url: () => `${pick(['HTTP', 'http'])}://X.com/${hex(4, anyCase())}`,
     colour: () => (int(2) ? '0x' : '#') + hex(6, anyCase()),
+
+    // BigInt and Number in one column
+    bigintOrNumber: () => (int(2) ? BigInt(int(100)) : int(100)),
+
+    // "%" in text that starts like a reference or a delta
+    signPercent: () => pick(['+', '$', 'Tax: +', 'Tax: $']) + pick(['5%%', '%%20', '%0;', '%', '5%', '0', '1']),
   }
 }
 
@@ -159,7 +167,58 @@ const COLUMN_NAMES = [
   'c0', 'user_info', '1st', 'a\nb', 'a\u2028b', 'a,b', 'a?b', 'Total Cost', 'x\ty', 'q"q', 'back\\n',
 ]
 
+/** Keys for rows that do not all have the same fields. Some join to the same text. */
+const KEY_SETS = [['a,b'], ['a', 'b'], ['a,b', 'c'], ['a', 'b,c'], ['c', 'a'], ['b']]
+
+/** Keys whose guessed schema names are also the short names of other schemas. */
+const ONE_LETTER_KEYS = [['c', 'd'], ['a', 'b'], ['b', 'a'], ['c', 'a', 'b']]
+
 // ─── Cases ─────────────────────────────────────────────────────────
+
+/** Table shapes that plain columns of values do not reach. */
+function createSpecialTable(random: Random, kind: () => string, rowCount: number): Row[] {
+  const { int, pick } = random
+  const kinds = valueKinds(random)
+  const rows = (make: (i: number) => Row) => Array.from({ length: rowCount }, (_, i) => make(i))
+
+  return pick([
+    // Nested objects under one-letter keys
+    () => {
+      const keys = pick(ONE_LETTER_KEYS)
+      const inner = keys.map(() => kind())
+      return rows(i => Object.fromEntries(keys.map((key, k) => [key, { [`x${k}`]: kinds[inner[k]](), n: i }])))
+    },
+    // Rows with different key sets
+    () => {
+      const value = kind()
+      return rows(() => Object.fromEntries(pick(KEY_SETS).map(key => [key, kinds[value]()])))
+    },
+    // Lists inside a table
+    () => {
+      const item = kind()
+      return rows(i => ({ id: i, list: Array.from({ length: int(4) }, () => kinds[item]()) }))
+    },
+    // Missing fields
+    () => {
+      const [first, second] = [kind(), kind()]
+      return rows(i => ({
+        id: i,
+        ...(int(4) ? { p: kinds[first]() } : {}),
+        ...(int(4) ? { q: kinds[second]() } : {}),
+      }))
+    },
+    // A shared start before "%" text, beside text that repeats
+    () => rows(i => ({
+      a: `Tax: ${pick(['+5%%', '$5%%', '+%%20', '0', '1'])}`,
+      b: `${i + 1} order shipped ${pick(['today', 'late', '100%'])}`,
+    })),
+    // Numbers of very different sizes, whose differences do not add back
+    () => rows(i => ({
+      n: pick([9007199254740991, 1e300, 1e300, 1e300, 1e-7, 0.1]),
+      at: SEQUENCES.timestampSequence(i),
+    })),
+  ])()
+}
 
 /** A table, a bare value, a small object or a list of values. */
 function createCase(random: Random): unknown {
@@ -183,6 +242,8 @@ function createCase(random: Random): unknown {
       () => Array.from({ length: rowCount }, () => kinds[first]()),
     ])()
   }
+
+  if (int(4) === 0) return createSpecialTable(random, () => pick(names), rowCount)
 
   // Some tables have holes: a null in about one cell of six
   const holes = int(5) === 0
@@ -246,9 +307,8 @@ function shrink(input: unknown, options: XronOptions): unknown {
     }
   }
 
-  const first = rows[0]
-  if (first === null || typeof first !== 'object') return rows
-  for (const column of Object.keys(first)) {
+  if (!rows.every(row => row !== null && typeof row === 'object')) return rows
+  for (const column of new Set((rows as Row[]).flatMap(row => Object.keys(row)))) {
     const narrower = (rows as Row[]).map(({ [column]: _dropped, ...rest }) => rest)
     if (fails(narrower)) rows = narrower
   }
