@@ -171,7 +171,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 | `false` | `false` | `0` | `0` |
 | Number | Unquoted string | Same | Same |
 | ISO date string | Quoted | Remove separators (`20260401`) | Same as L2 |
-| UUID (lower-case) | Quoted | Quoted | `^` + Base62 (~22 chars) |
+| UUID (lower-case) | Unquoted | Unquoted | `^` + Base62 (~22 chars) |
 | Safe string | Unquoted | Unquoted | Unquoted |
 | Unsafe string | Quoted with `\"` escaping | Same | Same |
 

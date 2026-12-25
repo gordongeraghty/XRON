@@ -21,6 +21,7 @@ These were fixed after the v0.7.0 GitHub tag and before the npm release.
 - A BigInt field in a nested object made `parse` throw.
 - Columns could be lost or changed for nested text with commas or "+", Windows folders, emoji and other repeated text at the start or end of a column.
 - At level 3 (and `auto`), shortening repeated text could break a row or change text holding `%`, and number deltas could lose a small value beside a very large one.
+- Objects under one-letter keys came back as nulls, keys holding commas could take another object's fields, `%` after `$` or `+` could change, and a column mixing BigInt and Number lost the BigInt type.
 
 ## xron-format 0.6.0 (Unified Single Package)
 

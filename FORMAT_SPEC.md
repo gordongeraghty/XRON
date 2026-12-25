@@ -41,6 +41,10 @@ Defines a repeatable object shape.
 
 *Example:* `@S A: id, name, email?s, active?b`
 
+A field name is written in double quotes when it holds a comma, a double quote or a line break, ends like a type hint, carries a hint and is not a plain word, has surrounding space, or is empty. Inside the quotes, `\\` and `\"` stand for a backslash and a double quote, and `\n` and `\r` for a newline and a carriage return. A type hint follows the closing quote.
+
+*Example:* `@S A: "a,b", "line\nbreak", "total cost"?b`
+
 ### 2.3 `@D` — Dictionary (Value-level)
 A lookup table for repeated string values.
 - **Format:** `@D: <val1>, <val2>, <val3>`
@@ -161,6 +165,7 @@ plain encoding:
 | No seconds field | reconstruction always emits seconds |
 | Non-zero fractional seconds | sub-second precision is not in the delta |
 | Mixed date-only and datetime in one column | one column, two shapes |
+| Impossible dates (`2026-02-31`) and `24:00:00` | the epoch rolls over to the next day, changing the text |
 
 Bytes are traded for exactness here: a refused column is larger but survives the
 round-trip.
