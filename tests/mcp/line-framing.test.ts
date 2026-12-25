@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
+import { readNewlineLines } from '../../src/mcp/proxy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_MCP = path.resolve(__dirname, '../../dist/mcp.js');
@@ -244,5 +246,91 @@ process.stdin.on('end', () => {
     expect(parsed[2].result.content[0].text).toBe('batch-1');
     expect(parsed[3].result.content[0].text).toBe('batch-2\u2029ok');
     expect(parsed[4].result.content[0].text).toBe('no-trailing-nl');
+  });
+});
+
+describe('readNewlineLines framing and scaling', () => {
+  function createMockStream(): NodeJS.ReadableStream & EventEmitter {
+    return new EventEmitter() as NodeJS.ReadableStream & EventEmitter;
+  }
+
+  it('strips \\r when \\r ends chunk 1 and \\n starts chunk 2', () => {
+    const stream = createMockStream();
+    const lines: string[] = [];
+    let closed = 0;
+
+    readNewlineLines(stream, (line) => lines.push(line), () => { closed += 1; });
+
+    stream.emit('data', 'first-line\r');
+    stream.emit('data', '\nsecond-line\r');
+    stream.emit('data', '\n');
+    stream.emit('end');
+
+    expect(lines).toEqual(['first-line', 'second-line']);
+    expect(closed).toBe(1);
+  });
+
+  it('handles CRLF, empty chunks, split multi-byte UTF-8, multiple messages per chunk, and final line without trailing \\n', () => {
+    const stream = createMockStream();
+    const lines: string[] = [];
+    let closed = 0;
+
+    readNewlineLines(stream, (line) => lines.push(line), () => { closed += 1; });
+
+    stream.emit('data', '');
+    stream.emit('data', Buffer.alloc(0));
+    stream.emit('data', 'crlf\u2028ok\r\n');
+
+    const utf8 = Buffer.from('split-🚀-\u2028-\u2029-end\n', 'utf8');
+    const rocketIdx = utf8.indexOf(Buffer.from('🚀', 'utf8'));
+    const lsIdx = utf8.indexOf(Buffer.from('\u2028', 'utf8'));
+    const psIdx = utf8.indexOf(Buffer.from('\u2029', 'utf8'));
+    const cuts = [0, rocketIdx + 1, rocketIdx + 2, rocketIdx + 3, lsIdx + 1, psIdx + 2, utf8.length];
+    for (let i = 0; i < cuts.length - 1; i++) {
+      stream.emit('data', utf8.subarray(cuts[i], cuts[i + 1]));
+    }
+
+    stream.emit('data', '');
+    stream.emit('data', Buffer.alloc(0));
+    stream.emit('data', 'batch-1\nbatch-2\u2029ok\n');
+    stream.emit('data', 'trailing-without-newline');
+    stream.emit('end');
+
+    expect(lines).toEqual([
+      'crlf\u2028ok',
+      'split-🚀-\u2028-\u2029-end',
+      'batch-1',
+      'batch-2\u2029ok',
+      'trailing-without-newline',
+    ]);
+    expect(closed).toBe(1);
+  });
+
+  it('handles a 2 MB single-line payload delivered in 2,000 x 1 KB chunks without O(N^2) rescanning', () => {
+    const stream = createMockStream();
+    const lines: string[] = [];
+    let closed = 0;
+
+    const chunkCount = 2000;
+    const chunkSize = 1024;
+    const chunk = Buffer.alloc(chunkSize, 'a');
+    const expectedLen = chunkCount * chunkSize;
+
+    readNewlineLines(stream, (line) => lines.push(line), () => { closed += 1; });
+
+    const start = performance.now();
+    for (let i = 0; i < chunkCount; i++) {
+      stream.emit('data', chunk);
+    }
+    stream.emit('data', Buffer.from('\n', 'utf8'));
+    stream.emit('end');
+    const elapsedMs = performance.now() - start;
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0].length).toBe(expectedLen);
+    expect(lines[0].startsWith('aaaa')).toBe(true);
+    expect(lines[0].endsWith('aaaa')).toBe(true);
+    expect(closed).toBe(1);
+    expect(elapsedMs).toBeLessThan(250);
   });
 });

@@ -36,16 +36,30 @@ export function readNewlineLines(
   };
 
   stream.on('data', (chunk: Buffer | string) => {
-    buffer += typeof chunk === 'string' ? chunk : decoder.write(chunk);
-    let start = 0;
-    let idx = buffer.indexOf('\n', start);
-    while (idx !== -1) {
-      onLine(stripTrailingCr(buffer.slice(start, idx)));
-      start = idx + 1;
-      idx = buffer.indexOf('\n', start);
+    const piece = typeof chunk === 'string' ? chunk : decoder.write(chunk);
+    if (!piece) return;
+
+    // Scan only the incoming piece so V8 does not flatten the accumulated
+    // ConsString buffer on every chunk (which stays O(N^2) even with indexOf(nl, prevLen)).
+    let idx = piece.indexOf('\n');
+    if (idx === -1) {
+      buffer += piece;
+      return;
     }
-    if (start > 0) {
-      buffer = buffer.slice(start);
+
+    const firstLine = stripTrailingCr(buffer + piece.slice(0, idx));
+    buffer = '';
+    onLine(firstLine);
+
+    let start = idx + 1;
+    idx = piece.indexOf('\n', start);
+    while (idx !== -1) {
+      onLine(stripTrailingCr(piece.slice(start, idx)));
+      start = idx + 1;
+      idx = piece.indexOf('\n', start);
+    }
+    if (start < piece.length) {
+      buffer = piece.slice(start);
     }
   });
 
