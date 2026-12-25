@@ -427,6 +427,12 @@ const corpus: Record<string, unknown> = {
     user_infos: [{ id: 1, o: { p: 1, q: 2 } }, { id: 2, o: { p: 3, q: 4 } }],
   },
 
+  // ── A first-column template that leaves a row starting with "@" ───────
+  'template/first column residual starts with @': rows(40, i => ({
+    email: `user${i || ''}@${'abc'[i % 3]}.com`,
+    n: i,
+  })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)

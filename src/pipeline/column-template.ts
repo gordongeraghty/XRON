@@ -76,6 +76,8 @@ export function detectColumnTemplates(
         // cell instead of two and every column after it reads the wrong value.
         // An interior empty cell is flanked by separators, so it is safe.
         if (residual === '' && (col === 0 || col === numCols - 1)) return true;
+        // A row that starts with "@" is read as a header line and is lost.
+        if (col === 0 && residual.startsWith('@')) return true;
         return hasUnsafeDelimiterAtDepthZero(residual);
       });
       if (!unsafe) {
