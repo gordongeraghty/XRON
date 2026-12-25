@@ -63,7 +63,8 @@ export function encodeTypedValue(
   // String
   if (typeof value === 'string') {
     // Level 2+: Compact date encoding
-    if (level >= 2 && ISO_DATE_REGEX.test(value)) {
+    // The decoder expands only a real month and day, so compact nothing else.
+    if (level >= 2 && ISO_DATE_REGEX.test(value) && isCompactDate(value.slice(0, 10).replace(/-/g, ''))) {
       return compactDate(value);
     }
 

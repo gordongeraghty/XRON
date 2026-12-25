@@ -402,6 +402,24 @@ const corpus: Record<string, unknown> = {
   'keyname/newline, return and tab in object keys': { 'a\nb': 1, 'c\rd': 2, 'e\tf': 3 },
   'keyname/line break in a nested object key': { o: { 'a\nb': 1, c: 2 }, p: 3 },
 
+  // ── Text shaped like a date that names no real date ───────────────────
+  'baddate/31 February in a date column': rows(41, i => ({
+    n: i + 1,
+    ts: i === 40 ? '2026-02-31' : new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10),
+  })),
+  'baddate/24:00:00 in a timestamp column': rows(41, i => ({
+    n: i + 1,
+    ts: i === 40
+      ? '2026-01-01T24:00:00Z'
+      : new Date(Date.UTC(2026, 0, 1) + i * 3600000).toISOString().replace('.000Z', 'Z'),
+  })),
+  ...Object.fromEntries(
+    ['2026-13-01', '2026-00-01', '2026-01-00', '2026-01-32'].flatMap(day => [
+      [`baddate/${day} as one datetime`, { ts: `${day}T10:00:00Z` }],
+      [`baddate/${day} datetimes in a table`, rows(40, i => ({ n: i + 1, ts: `${day}T10:00:00Z` }))],
+    ]),
+  ),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)

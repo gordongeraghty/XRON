@@ -170,6 +170,12 @@ function analyzeTemporalColumn(
   // Verify all parsed correctly
   if (epochs.some(e => isNaN(e))) return null;
 
+  // Date rolls 31 February and 24:00:00 over to the next day, so the decoder
+  // would rebuild different text. Refuse the column unless every value survives.
+  if (epochs.some((e, r) => !new Date(e * 1000).toISOString().startsWith((values[r] as string).slice(0, 19)))) {
+    return null;
+  }
+
   // Calculate deltas
   const deltas: number[] = [];
   for (let i = 1; i < epochs.length; i++) {
