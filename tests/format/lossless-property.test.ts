@@ -433,6 +433,10 @@ const corpus: Record<string, unknown> = {
     n: i,
   })),
 
+  // ── BigInt inside a nested object in a table ──────────────────────────
+  'numeric/bigint in a nested object': rows(5, i => ({ id: i, o: { b: 5n + BigInt(i), n: i } })),
+  'numeric/negative bigint in a nested object': rows(5, i => ({ id: i, o: { b: -5n - BigInt(i), n: i } })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)

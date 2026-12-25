@@ -584,7 +584,9 @@ function decodeSchemaInstance(
     // BigInt: intercept before type-decoding to preserve full precision
     const fieldType = schema.fieldTypes.get(i);
     if (fieldType === 'bigint') {
-      obj[field] = (raw === '' || raw === '-' || raw === 'null') ? null : BigInt(raw);
+      obj[field] = (raw === '' || raw === '-' || raw === 'null')
+        ? null
+        : BigInt(raw.endsWith('n') ? raw.slice(0, -1) : raw);
       continue;
     }
 
