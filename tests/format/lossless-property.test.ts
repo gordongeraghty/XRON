@@ -367,6 +367,21 @@ const corpus: Record<string, unknown> = {
   'array2d/cells holding arrays': [[[1, 2], [3, 4]], [[5, 6], [7, 8]]],
   'array2d/mixed scalar and object cells': [[{ a: 1 }, 2], [{ a: 3 }, 4]],
 
+  // ── UUIDs written with capital letters ────────────────────────────────
+  // Base62 packs the 128-bit number only, so the case of the hex digits is lost.
+  'uuidcase/bare upper case': '550E8400-E29B-41D4-A716-446655440000',
+  'uuidcase/one object': {
+    upper: '550E8400-E29B-41D4-A716-446655440000',
+    mixed: '550e8400-E29B-41d4-a716-446655440000',
+  },
+  'uuidcase/120 unique rows': rows(120, i => {
+    const tail = i.toString(16).padStart(12, '0')
+    return {
+      upper: `550E8400-E29B-41D4-A716-${tail.toUpperCase()}`,
+      mixed: `6ba7b810-9DAD-11d1-80B4-${tail}`,
+    }
+  }),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)
