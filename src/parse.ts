@@ -192,7 +192,7 @@ function parseDocument(input: string, strict = false): XronDocument {
             fullName: s.name,
             fields: s.fields,
             // Order-sensitive, matching how the encoder computes signatures.
-            signature: s.fields.join(','),
+            signature: JSON.stringify(s.fields),
             frequency: 0,
             nestedSchemas: new Map(),
             fieldTypes: s.fieldTypes as Map<number, 'boolean' | 'number' | 'string' | 'null' | 'date' | 'mixed' | 'bigint'>,

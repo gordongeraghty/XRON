@@ -114,7 +114,8 @@ function collectShapes(
     // object would be re-emitted in the first one's order. {a,b} then {b,a} came
     // back as {a,b} twice. Sorting here also mutated `keys` in place, which is
     // stored just below as the field order.
-    const signature = keys.join(',');
+    // Not keys.join(','): a key may hold a comma, and {"a,b", c} is not {a, "b,c"}.
+    const signature = JSON.stringify(keys);
     const existing = shapes.get(signature);
     if (existing) {
       existing.frequency++;
@@ -257,7 +258,7 @@ function resolveNestedSchemas(
         if (fieldValue !== null && typeof fieldValue === 'object' && !Array.isArray(fieldValue)) {
           const nestedKeys = Object.keys(fieldValue);
           if (nestedKeys.length >= 1) {
-            const nestedSig = nestedKeys.join(',');
+            const nestedSig = JSON.stringify(nestedKeys);
             const nestedSchemaName = sigToSchema.get(nestedSig);
             if (nestedSchemaName) {
               if (matchedSchema === null) {
@@ -311,7 +312,7 @@ function collectInstances(value: any, signature: string, results: any[]): void {
     if (keys.length >= 1) {
       // Copy before sorting: `keys` drives the traversal below, and reordering
       // it changes the order instances are collected in — i.e. the row order.
-      const sig = keys.join(',');
+      const sig = JSON.stringify(keys);
       if (sig === signature) {
         results.push(value);
       }
@@ -332,6 +333,6 @@ export function matchSchema(
 ): SchemaDefinition | null {
   const keys = Object.keys(obj);
   if (keys.length < 1) return null;
-  const signature = keys.join(',');
+  const signature = JSON.stringify(keys);
   return schemas.get(signature) ?? null;
 }
