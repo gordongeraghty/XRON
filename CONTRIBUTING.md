@@ -56,6 +56,8 @@ npm run test:watch
 
 All tests must pass before submitting a PR. The test suite includes property-based generative tests that verify lossless round-trip behaviour across randomised payloads.
 
+To search longer for silent changes, run `XRON_SEARCH_SECONDS=60 npx vitest run tests/format/silent-change-search.test.ts`.
+
 ## Development Commands
 
 | Command | Description |
