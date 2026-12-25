@@ -45,6 +45,7 @@
     "dist",
     "skills",
     "docs",
+    "!docs/agents",
     "plugin.json",
     ".claude-plugin",
     "mcp_config.json",
