@@ -113,6 +113,10 @@ export function buildSubstringDictionary(
     // cell referencing it lost the gap ("has space 18" -> "has space18").
     if (sub !== sub.trim()) continue;
 
+    // Cells are matched after every "%" is doubled, and the entry is put back as
+    // written, so one holding "%" would split a "%%" pair or double the sign.
+    if (sub.includes('%')) continue;
+
     // Half of a surrogate pair is destroyed when the text is written as UTF-8
     if (/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/.test(sub)) continue;
 

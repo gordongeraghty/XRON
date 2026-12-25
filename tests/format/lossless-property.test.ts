@@ -478,6 +478,12 @@ const corpus: Record<string, unknown> = {
     z: i,
   })),
 
+  // ── A substring that starts inside an escaped "%%" ────────────────────
+  'substring/literal percent in nested text': [
+    [20, 'user%1;'], [21, 'user%1;'], [27, 'user19%1;'],
+  ].map(([i, name]) => ({ 'a?b': { name, n: i }, c2: 10n ** 18n + BigInt(i as number) })),
+  'substring/literal percent repeated in a column': rows(40, i => ({ id: i, p: `${i} sold at 100% off today` })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)
@@ -524,6 +530,14 @@ describe('XRON round trip through UTF-8 bytes', () => {
       })
     }
   }
+})
+
+describe('XRON round trip under the token cost model', () => {
+  it('keeps a literal percent sign next to a substring reference', () => {
+    const payload = corpus['substring/literal percent in nested text']
+    const decoded = XRON.parse(XRON.stringify(payload, { level: 3, costModel: 'tokens' }))
+    expect(stable(decoded)).toBe(stable(payload))
+  })
 })
 
 describe('XRON dictionary reference encoding', () => {
