@@ -472,6 +472,12 @@ const corpus: Record<string, unknown> = {
   // Prefix and suffix longer than the shortest value.
   'tmplsafe/overlapping prefix and suffix': rows(40, i => ({ id: i, p: 'a'.repeat(6 + (i % 9)), z: `q${i}` })),
 
+  // ── A substring that takes a bracket out of quoted text ───────────────
+  'substring/bracket inside quoted nested text': ['a,b41', 'x)', 'x)', 'x)'].map((name, i) => ({
+    o: { name, n: i },
+    z: i,
+  })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)

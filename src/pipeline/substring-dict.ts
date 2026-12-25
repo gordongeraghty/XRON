@@ -174,6 +174,29 @@ export function buildSubstringDictionary(
 }
 
 /**
+ * What splitRow knows after reading this text: inside quotes or not, bracket
+ * depth, and whether a backslash is waiting to escape the next character.
+ */
+function splitState(s: string): string {
+  let inQuotes = false;
+  let depth = 0;
+  let isEscaped = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && !isEscaped) { isEscaped = true; continue; }
+    if (ch === '"' && !isEscaped) {
+      inQuotes = !inQuotes;
+    } else if (!inQuotes && (ch === '(' || ch === '[' || ch === '{')) {
+      depth++;
+    } else if (!inQuotes && (ch === ')' || ch === ']' || ch === '}')) {
+      depth--;
+    }
+    isEscaped = false;
+  }
+  return `${inQuotes},${depth},${isEscaped}`;
+}
+
+/**
  * Apply substring dictionary references to a 2D cell array.
  * For each cell, find the first matching substring and replace it with %N.
  * Only ONE replacement per cell (no nested refs).
@@ -215,7 +238,12 @@ export function applySubstringRefs(
       let replaced = false;
       for (const entry of sorted) {
         const idx = escaped.indexOf(entry.value);
-        if (idx !== -1) {
+        // A substring can be balanced on its own and still not in its cell, where
+        // some of its brackets sit inside quotes. Skip it if the row would then
+        // split differently.
+        if (idx !== -1 &&
+          splitState(escaped.slice(0, idx + entry.value.length)) ===
+          splitState(`${escaped.slice(0, idx)}%${entry.index};`)) {
           // Replace the FIRST occurrence only — use %N; format (semicolon-terminated)
           // to prevent ambiguity when the next character after the ref is a digit
           newRow[j] = escaped.slice(0, idx) + '%' + entry.index + ';' + escaped.slice(idx + entry.value.length);
