@@ -41,7 +41,7 @@ export function formatSchemaHeader(
     // sits outside the quotes where it is unambiguous.
     // A raw line break would also end the single-line header early.
     const needsQuote =
-      /[",\n\r\t]/.test(f) ||
+      /[",\n\r]/.test(f) ||
       /\?[bnsdi]$/.test(f) ||
       (suffix !== '' && !/^\w+$/.test(f)) ||
       f !== f.trim() ||
@@ -51,8 +51,7 @@ export function formatSchemaHeader(
           .replace(/\\/g, '\\\\')
           .replace(/"/g, '\\"')
           .replace(/\n/g, '\\n')
-          .replace(/\r/g, '\\r')
-          .replace(/\t/g, '\\t')}"`
+          .replace(/\r/g, '\\r')}"`
       : f;
     return `${encoded}${suffix}`;
   }).join(', ');
@@ -154,7 +153,7 @@ export function parseSchemaHeader(
         const ch = raw[j];
         if (ch === '\\' && j + 1 < raw.length) {
           const next = raw[++j];
-          buf += next === 'n' ? '\n' : next === 'r' ? '\r' : next === 't' ? '\t' : next;
+          buf += next === 'n' ? '\n' : next === 'r' ? '\r' : next;
           continue;
         }
         if (ch === '"') break;
