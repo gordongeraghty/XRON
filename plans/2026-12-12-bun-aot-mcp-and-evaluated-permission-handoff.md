@@ -1,5 +1,8 @@
 # Master Handoff: Bun AoT Native Compilation & `evaluated_permission` Gate for `xron-mcp`
 
+> **Status: dropped (2026-12-25)**
+> This plan targets the removed `packages/mcp` package (`xron-mcp` `0.2.1`), no Node cold-start latency issue has been measured, and a separate native build adds release complexity.
+
 ## 1. Destination & Scope
 Compile `packages/mcp` (`xron-mcp` `v0.2.1`) into a native Windows Ahead-of-Time (`AoT`) binary via `bun compile --no-script --trim --no-compile-function-source` to eliminate V8/Node JIT cold-start latency and RSS memory overhead, while keeping the existing `tsup` `dist/index.js` build intact for standard `npx` consumers.
 
