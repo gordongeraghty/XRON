@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import readline from 'node:readline';
+import { StringDecoder } from 'node:string_decoder';
 import { compressToolContentItems, ContentItem } from './tools.js';
 
 interface JsonRpcMessage {
@@ -10,6 +10,47 @@ interface JsonRpcMessage {
   params?: Record<string, unknown>;
   result?: Record<string, unknown>;
   error?: Record<string, unknown>;
+}
+
+export function readNewlineLines(
+  stream: NodeJS.ReadableStream,
+  onLine: (line: string) => void,
+  onClose?: () => void,
+): void {
+  const decoder = new StringDecoder('utf8');
+  let buffer = '';
+  let closed = false;
+
+  const stripTrailingCr = (line: string) => (line.endsWith('\r') ? line.slice(0, -1) : line);
+
+  const finish = () => {
+    if (closed) return;
+    closed = true;
+    buffer += decoder.end();
+    if (buffer.length > 0) {
+      const last = stripTrailingCr(buffer);
+      buffer = '';
+      onLine(last);
+    }
+    onClose?.();
+  };
+
+  stream.on('data', (chunk: Buffer | string) => {
+    buffer += typeof chunk === 'string' ? chunk : decoder.write(chunk);
+    let start = 0;
+    let idx = buffer.indexOf('\n', start);
+    while (idx !== -1) {
+      onLine(stripTrailingCr(buffer.slice(start, idx)));
+      start = idx + 1;
+      idx = buffer.indexOf('\n', start);
+    }
+    if (start > 0) {
+      buffer = buffer.slice(start);
+    }
+  });
+
+  stream.on('end', finish);
+  stream.on('close', finish);
 }
 
 export function startProxyServer(
@@ -56,12 +97,7 @@ export function startProxyServer(
     process.exit(code ?? 0);
   });
 
-  const childRl = readline.createInterface({
-    input: child.stdout,
-    crlfDelay: Infinity,
-  });
-
-  childRl.on('line', (line) => {
+  readNewlineLines(child.stdout, (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
     let msg: JsonRpcMessage;
@@ -109,35 +145,32 @@ export function startProxyServer(
     writeDownstream(msg);
   });
 
-  const stdinRl = readline.createInterface({
-    input: process.stdin,
-    crlfDelay: Infinity,
-  });
-
-  stdinRl.on('line', (line) => {
-    const trimmed = line.trim();
-    if (!trimmed) return;
-    try {
-      const msg = JSON.parse(trimmed) as JsonRpcMessage;
-      if (msg.id !== undefined && msg.id !== null && typeof msg.method === 'string') {
-        pendingMethods.set(msg.id, msg.method);
+  readNewlineLines(
+    process.stdin,
+    (line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      try {
+        const msg = JSON.parse(trimmed) as JsonRpcMessage;
+        if (msg.id !== undefined && msg.id !== null && typeof msg.method === 'string') {
+          pendingMethods.set(msg.id, msg.method);
+        }
+      } catch {
+        // Forward raw line if unparseable
       }
-    } catch {
-      // Forward raw line if unparseable
-    }
-    if (child.stdin.writable) {
-      child.stdin.write(`${line}\n`);
-    }
-  });
-
-  stdinRl.on('close', () => {
-    if (child.stdin.writable) {
-      child.stdin.end();
-    }
-    setTimeout(() => {
-      if (!child.killed) {
-        child.kill('SIGTERM');
+      if (child.stdin.writable) {
+        child.stdin.write(`${line}\n`);
       }
-    }, 1500).unref();
-  });
+    },
+    () => {
+      if (child.stdin.writable) {
+        child.stdin.end();
+      }
+      setTimeout(() => {
+        if (!child.killed) {
+          child.kill('SIGTERM');
+        }
+      }, 1500).unref();
+    },
+  );
 }
