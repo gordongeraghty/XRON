@@ -76,7 +76,7 @@ In `libs/langchain-community/package.json`:
 ```json
 {
   "peerDependencies": {
-    "xron-format": "^0.7.0"
+    "xron-format": "^0.7.1"
   },
   "peerDependenciesMeta": {
     "xron-format": { "optional": true }
