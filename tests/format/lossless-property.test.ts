@@ -420,6 +420,13 @@ const corpus: Record<string, unknown> = {
     ]),
   ),
 
+  // ── Schema names guessed from a key the decoder does not accept ───────
+  'schemaname/underscore in a nested object key': rows(5, i => ({ id: i, user_info: { a: i, b: i + 1 } })),
+  'schemaname/leading digit in a nested object key': rows(5, i => ({ id: i, '1st': { a: i, b: i + 1 } })),
+  'schemaname/underscore in an array key': {
+    user_infos: [{ id: 1, o: { p: 1, q: 2 } }, { id: 2, o: { p: 3, q: 4 } }],
+  },
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)

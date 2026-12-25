@@ -194,19 +194,25 @@ function detectFieldTypes(
  * Falls back to generic names like "Item", "Record", etc.
  */
 function guessFullName(samplePath: string, keys: string[]): string {
+  // The decoder reads only this form as a nested object reference, so a name
+  // guessed from a key such as "user_info" or "1st" cannot be used.
+  const isReadable = (name: string) => /^[A-Z][A-Za-z0-9]*$/.test(name);
+
   // Try to extract from array parent path: e.g., ".users[0]" → "User"
   const arrayMatch = samplePath.match(/\.(\w+)\[\d+\]$/);
   if (arrayMatch) {
     const plural = arrayMatch[1];
     // Simple depluralize: remove trailing 's'
     const singular = plural.endsWith('s') ? plural.slice(0, -1) : plural;
-    return capitalize(singular);
+    const name = capitalize(singular);
+    if (isReadable(name)) return name;
   }
 
   // Try direct property name
   const dotMatch = samplePath.match(/\.(\w+)$/);
   if (dotMatch) {
-    return capitalize(dotMatch[1]);
+    const name = capitalize(dotMatch[1]);
+    if (isReadable(name)) return name;
   }
 
   // Fallback based on key patterns
