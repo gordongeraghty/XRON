@@ -521,6 +521,13 @@ const corpus: Record<string, unknown> = {
     w: 0,
   })),
 
+  // Repeated text that goes into the substring dictionary, so U+2028 ends up
+  // on the @P header line.
+  'linesep/in a substring dictionary entry': rows(40, i => ({
+    id: i,
+    p: `${i} great offer\u2028ends soon ${i * 7}`,
+  })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)
@@ -557,6 +564,11 @@ describe('XRON round trip through UTF-8 bytes', () => {
       id: i,
       p: `Big Sale ${i} now ${['😀', '😁'][i % 2]}`,
       z: `q${i}`,
+    })),
+    // U+1F600 and U+1FA00 share a second half, which a suffix must not start on
+    'emoji at the start with a shared second half': ['😀', '🨀', '😀', '🨀'].map((e, i) => ({
+      a: `${i + 1}${e} done today`,
+      n: i,
     })),
   }
   for (const [name, payload] of Object.entries(emojiCorpus)) {
