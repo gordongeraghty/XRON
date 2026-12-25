@@ -1,4 +1,3 @@
-import readline from 'node:readline';
 import { XRON } from '../index.js';
 import {
   SERVER_NAME,
@@ -8,7 +7,7 @@ import {
   handleStandaloneToolCall,
   resolveWorkspaceSafePath,
 } from './tools.js';
-import { startProxyServer } from './proxy.js';
+import { readNewlineLines, startProxyServer } from './proxy.js';
 
 const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
 
@@ -48,13 +47,11 @@ function sendJsonRpc(payload: Record<string, unknown>): void {
 }
 
 function startStandaloneServer(): void {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    crlfDelay: Infinity,
-  });
   const inFlight = new Set<Promise<void>>();
 
-  rl.on('line', (line) => {
+  readNewlineLines(
+    process.stdin,
+    (line) => {
     const task = (async () => {
       const trimmed = line.trim();
       if (!trimmed) return;
@@ -139,13 +136,13 @@ function startStandaloneServer(): void {
 
     inFlight.add(task);
     void task.finally(() => inFlight.delete(task));
-  });
-
-  rl.on('close', () => {
-    void Promise.allSettled([...inFlight]).then(() => {
-      process.exit(0);
-    });
-  });
+    },
+    () => {
+      void Promise.allSettled([...inFlight]).then(() => {
+        process.exit(0);
+      });
+    },
+  );
 }
 
 function main(): void {

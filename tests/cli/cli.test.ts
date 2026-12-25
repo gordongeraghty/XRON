@@ -19,6 +19,9 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const TMP = resolve(__dirname, '..', '.tmp-test');
 const DIST_CLI = resolve(__dirname, '..', '..', 'dist', 'cli.js');
 const SRC_CLI = resolve(__dirname, '..', '..', 'src', 'cli', 'index.ts');
+// Matches subprocess-heavy tests on contended CI runners (e.g. macOS Intel) where
+// spawning several CLI processes can exceed Vitest's 5s default.
+const CLI_SUBPROCESS_TEST_TIMEOUT_MS = 20_000;
 
 function run(...args: string[]): string {
   const quotedArgs = args.map(a => `"${a}"`).join(' ');
@@ -66,14 +69,14 @@ describe('xron-cli', () => {
     expect(out).toContain('compress');
     expect(out).toContain('decompress');
     expect(out).toContain('analyze');
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 2. Compress outputs XRON starting with @v
   it('compresses JSON to XRON format', () => {
     const file = join(TMP, 'sample.json');
     const out = run('compress', file);
     expect(out.trim().startsWith('@v')).toBe(true);
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 3. Compress with --output writes to file
   it('compresses to a file with -o flag', () => {
@@ -82,7 +85,7 @@ describe('xron-cli', () => {
     run('compress', inFile, '-o', outFile);
     const content = readFileSync(outFile, 'utf-8');
     expect(content.trim().startsWith('@v')).toBe(true);
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 4. Decompress XRON back to JSON
   it('decompresses XRON back to JSON', () => {
@@ -93,7 +96,7 @@ describe('xron-cli', () => {
     const parsed = JSON.parse(out);
     expect(Array.isArray(parsed)).toBe(true);
     expect(parsed.length).toBe(4);
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 5. Round-trip: compress then decompress equals original
   it('round-trips losslessly', () => {
@@ -104,7 +107,7 @@ describe('xron-cli', () => {
     run('decompress', xronFile, '-o', jsonFile);
     const restored = JSON.parse(readFileSync(jsonFile, 'utf-8'));
     expect(restored).toEqual(SAMPLE_DATA);
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 6. Analyze returns valid metrics
   it('shows compression metrics with analyze', () => {
@@ -114,7 +117,7 @@ describe('xron-cli', () => {
     expect(out).toContain('XRON size:');
     expect(out).toContain('Token reduction:');
     expect(out).toContain('Breakdown:');
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 7. Handles single object (non-array) JSON
   it('compresses single-object JSON', () => {
@@ -127,24 +130,24 @@ describe('xron-cli', () => {
     writeFileSync(xronFile, out);
     const restored = run('decompress', xronFile);
     expect(JSON.parse(restored)).toEqual({ key: 'value', num: 42 });
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 8. Errors on missing file argument
   it('errors when no file argument given', () => {
     expect(() => run('compress')).toThrow();
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 9. Errors on unknown command
   it('errors on unknown command', () => {
     expect(() => run('foobar', join(TMP, 'sample.json'))).toThrow();
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 10. Dynamic version from package.json
   it('prints dynamic package version with --version and --help', () => {
     const pkg = JSON.parse(readFileSync(resolve(__dirname, '..', '..', 'package.json'), 'utf-8'));
     expect(run('--version').trim()).toBe(pkg.version);
     expect(run('--help')).toContain(`xron-cli v${pkg.version}`);
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 11. Respects --min-size and --level flags
   it('respects --min-size and --level flags', () => {
@@ -154,7 +157,7 @@ describe('xron-cli', () => {
 
     const l1 = run('compress', file, '--level', '1');
     expect(l1.trim().startsWith('@v1')).toBe(true);
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 12. Rejects missing flag values and unknown flags
   it('errors on missing flag values and unknown flags', () => {
@@ -175,7 +178,7 @@ describe('xron-cli', () => {
     const unknown = runResult('compress', file, '--bogus-flag');
     expect(unknown.status).not.toBe(0);
     expect(unknown.stderr).toContain("Unknown flag '--bogus-flag'");
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 13. Atomic -o write creates .bak only on overwrite and leaves no .tmp files
   it('writes atomically, creates .bak on overwrite, and leaves no .tmp files', () => {
@@ -196,7 +199,7 @@ describe('xron-cli', () => {
     expect(readFileSync(bakFile, 'utf-8')).toBe(firstContent);
     expect(readFileSync(outFile, 'utf-8').trim().startsWith('@v1')).toBe(true);
     expect(readdirSync(outDir).filter((f) => f.endsWith('.tmp'))).toEqual([]);
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 14. Preserves target and prior .bak with zero stale .tmp files on write failure
   it('preserves target and prior .bak with no .tmp files when output or .bak is invalid', () => {
@@ -257,7 +260,7 @@ describe('xron-cli', () => {
     expect(resSym.stderr).toContain('Refusing to write to symlink');
     expect(readFileSync(targetFile, 'utf-8')).toBe('original-data');
     expect(readdirSync(failDir).filter((f) => f.endsWith('.tmp'))).toEqual([]);
-  });
+  }, CLI_SUBPROCESS_TEST_TIMEOUT_MS);
 
   // 15. Deterministic rollback on second rename (renameBak) EPERM
   it('rolls back target and preserves prior .bak with no .tmp files when renameBak throws EPERM', () => {
