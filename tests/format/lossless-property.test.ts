@@ -395,6 +395,13 @@ const corpus: Record<string, unknown> = {
   })),
   'linesep/in a standalone nested object': { o: { a: 'x\u2028y', b: 1 }, p: { a: 'p\u2029q', b: 2 } },
 
+  // ── Line breaks and tabs in a name ────────────────────────────────────
+  'keyname/newline in column name': rows(3, i => ({ 'a\nb': i, c: i + 1 })),
+  'keyname/carriage return in column name': rows(3, i => ({ 'a\rb': i, c: i + 1 })),
+  'keyname/tab in column name': rows(3, i => ({ 'a\tb': i, c: i + 1 })),
+  'keyname/newline, return and tab in object keys': { 'a\nb': 1, 'c\rd': 2, 'e\tf': 3 },
+  'keyname/line break in a nested object key': { o: { 'a\nb': 1, c: 2 }, p: 3 },
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)

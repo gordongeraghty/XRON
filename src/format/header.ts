@@ -39,14 +39,20 @@ export function formatSchemaHeader(
     // pattern (\w+) cannot express — anything with a space — was left glued on
     // as part of the key. Quote the name in all of those cases; the hint then
     // sits outside the quotes where it is unambiguous.
+    // A raw line break would also end the single-line header early.
     const needsQuote =
-      /[",]/.test(f) ||
+      /[",\n\r\t]/.test(f) ||
       /\?[bnsdi]$/.test(f) ||
       (suffix !== '' && !/^\w+$/.test(f)) ||
       f !== f.trim() ||
       f === '';
     const encoded = needsQuote
-      ? `"${f.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+      ? `"${f
+          .replace(/\\/g, '\\\\')
+          .replace(/"/g, '\\"')
+          .replace(/\n/g, '\\n')
+          .replace(/\r/g, '\\r')
+          .replace(/\t/g, '\\t')}"`
       : f;
     return `${encoded}${suffix}`;
   }).join(', ');
@@ -146,7 +152,11 @@ export function parseSchemaHeader(
       let j = 1;
       for (; j < raw.length; j++) {
         const ch = raw[j];
-        if (ch === '\\' && j + 1 < raw.length) { buf += raw[++j]; continue; }
+        if (ch === '\\' && j + 1 < raw.length) {
+          const next = raw[++j];
+          buf += next === 'n' ? '\n' : next === 'r' ? '\r' : next === 't' ? '\t' : next;
+          continue;
+        }
         if (ch === '"') break;
         buf += ch;
       }
