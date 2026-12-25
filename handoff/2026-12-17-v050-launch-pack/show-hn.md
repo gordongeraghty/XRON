@@ -7,13 +7,13 @@
 ## First Comment
 
 ```text
-Hi HN, I built XRON (Extensible Reduced Object Notation) after watching analytics and database MCP tools burn 10k-30k tokens per turn sending repeated JSON keys and boilerplate strings into coding and data agents.
+Hi HN, I built XRON (Extensible Reduced Object Notation) after watching analytics and database MCP tools burn over 10k tokens per turn sending repeated JSON keys and boilerplate strings into coding and data agents.
 
 Two things bothered me about existing compact LLM formats (like TOON and TRON) when I tested them properly:
 
-1. Silent round-trip corruption: My own early 0.3.0 release looked fine on example unit tests, then failed 55.7% of payloads when hit with an independent property fuzzer (colon collisions, UTC offsets, fractional seconds, base-62 dictionary overflow past 62 entries, 8-digit integers colliding with compact dates, BigInt precision loss). I spent 0.4.0 fixing all 33 corruption classes and recorded the failure rates in docs/VERIFICATION.md. Current failure rate across the property corpus and 36,000+ adversarial fuzz cases is 0.
+1. Silent round-trip corruption: My own early 0.3.0 release looked fine on example unit tests, then failed 55.7% of payloads when hit with a property fuzzer (colon collisions, UTC offsets, fractional seconds, base-62 dictionary overflow past 62 entries, 8-digit integers colliding with compact dates, BigInt precision loss). I spent 0.4.0 fixing 33 corruption bugs. Three rounds of independent fuzzing found 12 of those 33. All are fixed, and docs/VERIFICATION.md records every failure rate.
 
-2. Character savings vs actual BPE tokens: Shrinking characters can actually increase GPT/Claude tokens. Under o200k_base, "Sales" is 1 token while "$0" is 2 tokens, and "245" is 1 token while "+1" is 2 tokens. Since v0.5.0, auto mode uses a zero-dependency BPE token cost model across dictionary (@D), substring (@P), and delta (@X) layers, and returns raw JSON whenever XRON headers would not save tokens.
+2. Character savings vs actual BPE tokens: Shrinking characters can actually increase GPT/Claude tokens. Under o200k_base, "Sales" is 1 token while "$0" is 2 tokens, and "245" is 1 token while "+1" is 2 tokens. Since v0.5.0, auto mode uses a zero-dependency BPE token cost model across dictionary (@D), substring (@P), and delta (@X) layers, and returns raw JSON when its estimate says XRON would not save tokens.
 
 Everything ships in one zero-third-party-dependency package (`xron-format@0.7.0`):
 - Library & subpath adapters (`xron-format`, `/langchain`, `/llamaindex`, `/vercel`) with CRC32 `@C` checksums and `@N` row guards.

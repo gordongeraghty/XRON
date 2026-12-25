@@ -34,11 +34,11 @@ Disclosure (Rule 7): Free, open-source (MIT), zero runtime third-party dependenc
 
 When Claude Code queries data-heavy MCP tools (SQL, BigQuery, analytics, issue lists), most of the context window goes to repeated keys, quotes, and braces. LLM summarisation saves tokens at the cost of dropped rows or invented numbers, while raw JSON burns your 5-hour usage window fast.
 
-XRON (`xron-format@0.7.0`) is an algorithmic lossless encoder (`XRON.parse(XRON.stringify(data))` deep-equals the input):
+XRON (`xron-format@0.7.0`) is an algorithmic lossless encoder (`XRON.parse(XRON.stringify(data))` gives back the same JSON data):
 - 120-row reporting query: 11,744 tokens (33.5 KB pretty JSON) -> 3,797 tokens (4.79 KB XRON).
-- 30-column categorical table (500 rows): 150,003 tokens -> 30,261 tokens (-79.8%).
-- Small configs (< 150 B) or non-repeating nested objects: `auto` mode returns raw JSON automatically so you never pay header overhead.
-- Fuzz-tested across 36,000+ adversarial nested payloads (BigInts, UTC offsets, delimiter collisions) with 0 round-trip failures documented in `docs/VERIFICATION.md`.
+- 30-column categorical table (500 rows): 79.8% fewer tokens.
+- Small configs (< 150 B) or non-repeating nested objects: `auto` mode returns raw JSON when its token estimate is lower.
+- Independent fuzzing of 0.4.0 found round-trip failures. They are fixed, and the full record is in `docs/VERIFICATION.md`.
 
 Install in Claude Code:
 `/plugin marketplace add gordongeraghty/XRON`
@@ -48,7 +48,7 @@ Live browser playground: https://gordongeraghty.github.io/XRON/
 ```
 
 ## Day 7: `r/LocalLLaMA` (Focus on 32K/64K KV-Cache Preservation)
-- **Title:** `Fitting 3x more structured tool/RAG rows into a 64K local KV cache without lossy summarisation (XRON v0.7.0, MIT)`
+- **Title:** `Fitting more structured tool/RAG rows into a 64K local KV cache without lossy summarisation (XRON v0.7.0, MIT)`
 - **Body:**
 
 ```text
@@ -56,9 +56,9 @@ On local 24B-27B models (I run Gemma 4 26B-A4B and Qwen 3.8 27B in llama-server 
 
 I open-sourced XRON (`gordongeraghty/XRON`, MIT, zero dependencies), a lossless tabular/schema serialisation format and stdio MCP proxy (`npx -y xron-format@latest --wrap`) built specifically around real BPE token boundaries rather than raw byte count:
 
-- Eliminates repeated keys (`@S`), repeated multi-token strings (`@D`), shared URL/email prefixes (`@T`), and long sequential IDs/timestamps (`@X`) while keeping Level 1/2/3 directly readable by 12B-27B models with a 1-line header hint.
+- Eliminates repeated keys (`@S`), repeated multi-token strings (`@D`), shared URL/email prefixes (`@T`), and long sequential IDs/timestamps (`@X`).
 - BPE token-aware `auto` mode: refuses substitutions that shrink characters while inflating BPE tokens (for example, `"Sales"` is 1 token in o200k_base while `"$0"` is 2 tokens; `245` is 1 token while `+1` is 2 tokens), and falls back to raw JSON on small non-repeating objects.
-- Strictly lossless (`0 / 36,000+` adversarial fuzz failures, CRC32 `@C` checksum + `@N` row count guard).
+- Lossless by design, with a CRC32 `@C` checksum and an `@N` row count guard on tables. The fuzz record, including the failures, is in `docs/VERIFICATION.md`.
 
 Repo: https://github.com/gordongeraghty/XRON
 Token floor & BPE attribution study: https://github.com/gordongeraghty/XRON/blob/master/BENCHMARKS.md

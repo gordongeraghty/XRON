@@ -8,6 +8,6 @@
 1. Verify `publish.yml` (`xron-format@0.7.0` + `io.github.gordongeraghty/xron`) and `deploy-pages.yml` (`https://gordongeraghty.github.io/XRON/`) are green.
 2. Optionally deprecate legacy `xron-cli` and `xron-mcp` on npm in favour of unified `xron-format`.
 3. Sync `gordongeraghty/XRON` on Glama (`https://glama.ai/mcp/servers`), enable Auto-Release, and run `xron_analyze` once in **Try in Browser** to lock in Tier-A TDQS.
-4. Upload `docs/assets/xron-logo.jpg` / `site/public/og-social-1280x640.svg` as the GitHub social preview.
+4. Upload `site/public/og-social-1280x640.png` as the GitHub social preview.
 5. Open PR to `punkpeye/awesome-mcp-servers` citing the live Glama listing URL.
 6. Publish social posts manually in order: LinkedIn (`linkedin-post.md`), Show HN (`show-hn.md`), staggered Reddit (`reddit-posts.md`, spaced 2-3 days apart), and X thread (`x-thread.md`).

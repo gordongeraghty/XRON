@@ -9,7 +9,7 @@ export interface Preset {
 
 export const PRESETS: Preset[] = [
   // ──────────────────────────────────────────────────────────────────────────
-  // HIGH COMPRESSION — these demonstrate 65-80%+ reduction
+  // HIGH COMPRESSION
   // ──────────────────────────────────────────────────────────────────────────
   {
     id: 'mcp-ads-120',
@@ -37,7 +37,7 @@ export const PRESETS: Preset[] = [
     id: 'employees-500',
     name: '500 Employees (High Compression)',
     description: '500 uniform rows with sequential IDs, repeated departments, booleans, and dates. Exercises every compression layer — schema, dictionary, delta, type compaction.',
-    tag: '~75-80% reduction',
+    tag: '~47% reduction',
     data: () =>
       Array.from({ length: 500 }, (_, i) => ({
         id: i + 1,
@@ -54,7 +54,7 @@ export const PRESETS: Preset[] = [
     id: 'people-100',
     name: '100 People',
     description: '100 uniform objects with 7 fields. Good schema + dictionary + delta compression.',
-    tag: '~65-70% reduction',
+    tag: '~47% reduction',
     data: () =>
       Array.from({ length: 100 }, (_, i) => ({
         id: i + 1,
@@ -70,7 +70,7 @@ export const PRESETS: Preset[] = [
     id: 'iot-sensors',
     name: '200 IoT Sensor Readings (High Compression)',
     description: '200 time-series readings with constant-delta timestamps, repeating sensor IDs, and boolean alerts. Ideal for delta + dictionary encoding.',
-    tag: '~70-75% reduction',
+    tag: '~58% reduction',
     data: () =>
       Array.from({ length: 200 }, (_, i) => ({
         timestamp: `2026-04-01T${String(Math.floor(i / 60) % 24).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00Z`,
@@ -83,13 +83,13 @@ export const PRESETS: Preset[] = [
   },
 
   // ──────────────────────────────────────────────────────────────────────────
-  // MEDIUM COMPRESSION — 40-60% range
+  // MEDIUM COMPRESSION
   // ──────────────────────────────────────────────────────────────────────────
   {
     id: 'weather',
     name: '30 Weather Records (Medium)',
     description: '30 nested weather objects. Schema extraction helps, but nested objects and unique values limit dictionary encoding.',
-    tag: '~45-55% reduction',
+    tag: '~50% reduction',
     data: () =>
       Array.from({ length: 30 }, (_, i) => ({
         date: `2026-0${Math.floor(i / 10) + 1}-${String((i % 10) + 1).padStart(2, '0')}`,
@@ -114,7 +114,7 @@ export const PRESETS: Preset[] = [
     id: 'products',
     name: '25 E-commerce Products (Medium)',
     description: '25 product objects with nested specs and ratings. Mixed benefit: schema helps, but many unique values.',
-    tag: '~40-50% reduction',
+    tag: '~38% reduction',
     data: () =>
       Array.from({ length: 25 }, (_, i) => ({
         id: `PROD-${String(i + 1).padStart(4, '0')}`,
@@ -148,7 +148,7 @@ export const PRESETS: Preset[] = [
     id: 'config',
     name: 'Config Object (Auto → L1)',
     description: 'A deeply nested config with no repeating schemas. Auto selects Level 1 — higher levels add overhead with no benefit.',
-    tag: '~10-20% reduction',
+    tag: 'JSON is smaller',
     data: () => ({
       app: { name: 'MyApplication', version: '2.1.0', environment: 'production' },
       database: { host: 'db.example.com', port: 5432, name: 'myapp_prod', ssl: true, poolSize: 20 },
@@ -162,7 +162,7 @@ export const PRESETS: Preset[] = [
     id: 'rag',
     name: 'RAG Chunks (Low Compression)',
     description: 'Text-heavy document chunks. Content is unique per chunk so dictionary encoding barely helps. Schema extraction saves some key overhead.',
-    tag: '~20-30% reduction',
+    tag: '~8% reduction',
     data: () => [
       { id: 'chunk-001', source: 'docs/intro.md', content: 'XRON is a lossless serialization format designed to minimize token consumption when communicating with large language models.', metadata: { section: 'Introduction', page: 1, tokens: 28 } },
       { id: 'chunk-002', source: 'docs/format.md', content: 'Schema declarations use the @S prefix followed by the schema name and comma-separated field names.', metadata: { section: 'Format Spec', page: 2, tokens: 22 } },
@@ -174,8 +174,8 @@ export const PRESETS: Preset[] = [
   {
     id: 'mixed-array',
     name: 'Mixed Non-Uniform Array (Low Compression)',
-    description: 'An array of objects with different shapes — no shared schema. XRON falls back to inline encoding, providing minimal savings.',
-    tag: '~5-15% reduction',
+    description: 'An array of objects with different shapes — no shared schema. XRON falls back to inline encoding, so it can cost more than raw JSON.',
+    tag: 'JSON is smaller',
     data: () => [
       { type: 'user', name: 'Alice', email: 'alice@example.com' },
       { type: 'order', orderId: 1234, total: 59.99, items: 3 },

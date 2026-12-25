@@ -13,7 +13,7 @@
 | `XRONTransformOutputParser` | `BaseTransformOutputParser` | Streaming-compatible XRON parser |
 | `XRONDocumentCompressor` | `BaseDocumentCompressor` | Compress RAG docs → XRON for prompt injection |
 
-All three use the `xron-format` npm package. Zero-hallucination guarantee: `XRON.parse(XRON.stringify(data))` deep-equals the original — verified by $N$ cardinality headers and round-trip checksum.
+All three use the `xron-format` npm package. Lossless round trip: `XRON.parse(XRON.stringify(data))` gives back the same JSON data. `@N` row counts and a CRC32 checksum detect cut or damaged text.
 
 ---
 
@@ -76,7 +76,7 @@ In `libs/langchain-community/package.json`:
 ```json
 {
   "peerDependencies": {
-    "xron-format": "^0.5.0"
+    "xron-format": "^0.7.0"
   },
   "peerDependenciesMeta": {
     "xron-format": { "optional": true }

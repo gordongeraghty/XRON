@@ -3,7 +3,7 @@
  *
  * After retrieving documents from Pinecone, compress the metadata
  * payload with XRON before injecting it into the LLM prompt.
- * This lets you fit 3-5x more context per query.
+ * This can fit more context per query; the gain depends on your data.
  *
  * Install:
  *   npm install xron-format @pinecone-database/pinecone openai

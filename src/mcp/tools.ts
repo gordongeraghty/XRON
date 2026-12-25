@@ -62,7 +62,7 @@ export const STANDALONE_TOOLS = [
     name: 'xron_compress',
     title: 'Compress JSON to Lossless XRON',
     description:
-      'Compresses a JSON string or workspace JSON file into lossless XRON format (reducing LLM context tokens by up to 80% with CRC32 @C integrity verification). Returns raw JSON unchanged if payload is smaller than min_compress_size or cannot be shortened.',
+      'Compresses a JSON string or workspace JSON file into lossless XRON format (reducing LLM context tokens by up to 80% with CRC32 @C integrity verification). At level "auto", returns raw JSON if the payload is smaller than min_compress_size or no level has a lower estimated token count.',
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -82,7 +82,7 @@ export const STANDALONE_TOOLS = [
           enum: ['auto', '1', '2', '3'],
           default: 'auto',
           description:
-            "Compression level ('auto' picks the minimum BPE token encoding and guarantees never-worse than JSON).",
+            "Compression level ('auto' picks the level, or raw JSON, with the lowest estimated token count).",
         },
         min_compress_size: {
           type: 'integer',

@@ -1,7 +1,7 @@
 /**
  * XRON: Extensible Reduced Object Notation
  *
- * A lossless data serialization format achieving ~80% token reduction
+ * A lossless data serialization format achieving up to 80% token reduction
  * for LLM contexts. Combines schema extraction, positional streaming,
  * dictionary encoding, delta compression, and tokenizer alignment.
  *

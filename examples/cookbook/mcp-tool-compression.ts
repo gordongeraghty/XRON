@@ -32,8 +32,8 @@ function compressToolResponse(data: unknown): string {
   const json = JSON.stringify(data);
   const xron = XRON.stringify(data, { level: 'auto' });
 
-  // XRON.stringify with auto mode guarantees the result is never
-  // larger than JSON, so this is always safe
+  // Auto mode returns the lowest estimated token count: a level, or raw JSON.
+  // The real size can still be higher than JSON on small or irregular data.
   const savings = ((1 - xron.length / json.length) * 100).toFixed(1);
   console.log(`Compressed: ${json.length} → ${xron.length} chars (${savings}% reduction)`);
 

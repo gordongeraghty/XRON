@@ -595,7 +595,7 @@ assessData(data, options)
       delta columns?
 
   Finally: is the XRON output ≥ JSON.stringify?
-    YES → return JSON (never-worse guarantee)
+    YES → return JSON (raw-JSON fallback)
     NO  → return XRON
 ```
 
@@ -611,8 +611,8 @@ assessData(data, options)
 
 ### Guarantees
 
-1. **Always lossless**: `XRON.parse(XRON.stringify(data, { level: 'auto' }))` deep-equals the original for all data types.
-2. **Never worse than JSON**: After serializing, auto compares against `JSON.stringify`. If XRON is not smaller, it returns the JSON string instead. The parser handles both transparently.
+1. **Always lossless**: `XRON.parse(XRON.stringify(data, { level: 'auto' }))` gives back the same JSON data.
+2. **Raw-JSON fallback**: After serializing, auto compares against `JSON.stringify` using a built-in token estimate. If no XRON level is lower, it returns the JSON string instead. Real token counts can differ. The parser handles both transparently.
 3. **Deterministic**: Same data with same options always produces the same output.
 4. **Parser compatibility**: The parser accepts both XRON format (starting with `@v`) and raw JSON (starting with `{` or `[`), so auto-mode output always round-trips correctly.
 

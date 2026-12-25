@@ -10,7 +10,7 @@ export default function Spec() {
         <p>
           XRON achieves up to <strong>80% token reduction</strong> versus JSON by applying a deterministic multi-layer compression pipeline:
           schema extraction, positional streaming, BPE-aware dictionary encoding, column templates, substring dictionaries, type-aware compaction, delta compression, and CRC32 integrity verification.
-          It is strictly lossless: <code className="text-[#ff6600]">XRON.parse(XRON.stringify(x))</code> reproduces the original value (including <code className="text-[#ff6600]">BigInt</code> and <code className="text-[#ff6600]">Date</code>).
+          It is strictly lossless: <code className="text-[#ff6600]">XRON.parse(XRON.stringify(x))</code> reproduces the original value (including <code className="text-[#ff6600]">BigInt</code>; a <code className="text-[#ff6600]">Date</code> comes back as a <code className="text-[#ff6600]">Date</code> or as its ISO string, depending on where it sits).
         </p>
       </Section>
 
@@ -18,7 +18,7 @@ export default function Spec() {
         <div className="flex flex-col gap-6">
           <LevelCard
             level={1}
-            subtitle="Human-Readable (~60% reduction)"
+            subtitle="Human-Readable"
             description="Extracts repeated object shapes into named schemas and uses positional rows instead of key:value pairs. Nested objects are indented. Output remains easily readable."
             example={`@v1
 @C 4f2a9c10
@@ -29,7 +29,7 @@ export default function Spec() {
           />
           <LevelCard
             level={2}
-            subtitle="Compact (~70% reduction)"
+            subtitle="Compact"
             description="Adds a global dictionary (@D) for repeated multi-token strings, column templates (@T), and compact type encoding. Under level: 'auto', costModel: 'tokens' skips replacing 1-token words like 'Sales' with 2-token '$0' refs."
             example={`@v2
 @C 9b12e4a1
@@ -42,7 +42,7 @@ export default function Spec() {
           />
           <LevelCard
             level={3}
-            subtitle="Maximum (~80% reduction)"
+            subtitle="Maximum"
             description="Adds signed numeric/temporal delta encoding (@X), substring dictionary (@P), and same-as-previous repeat markers (~). Tab-delimited rows align with o200k_base BPE boundaries."
             example={`@v3
 @C 8a1f4c2b

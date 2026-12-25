@@ -28,10 +28,10 @@
   <text x="144" y="492" font-family="ui-monospace, monospace" font-size="26" font-weight="700" fill="#ff6600">33.5 KB -&gt; 4.79 KB</text>
 
   <rect x="472" y="420" width="320" height="92" rx="12" fill="#0b0f17" stroke="#1e293b" />
-  <text x="496" y="458" font-family="ui-monospace, monospace" font-size="20" fill="#94a3b8">o200k_base BPE</text>
-  <text x="496" y="492" font-family="ui-monospace, monospace" font-size="26" font-weight="700" fill="#f8fafc">Up to 80% Fewer Tokens</text>
+  <text x="496" y="458" font-family="ui-monospace, monospace" font-size="20" fill="#94a3b8">Tokens (o200k_base)</text>
+  <text x="496" y="492" font-family="ui-monospace, monospace" font-size="26" font-weight="700" fill="#f8fafc">Up to 80% Fewer</text>
 
   <rect x="824" y="420" width="336" height="92" rx="12" fill="#0b0f17" stroke="#1e293b" />
-  <text x="848" y="458" font-family="ui-monospace, monospace" font-size="20" fill="#94a3b8">Adversarial Fuzz</text>
-  <text x="848" y="492" font-family="ui-monospace, monospace" font-size="26" font-weight="700" fill="#34d399">0 / 36,000+ Failures</text>
+  <text x="848" y="458" font-family="ui-monospace, monospace" font-size="20" fill="#94a3b8">Decoded by code</text>
+  <text x="848" y="492" font-family="ui-monospace, monospace" font-size="26" font-weight="700" fill="#34d399">Same Data Back</text>
 </svg>

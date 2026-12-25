@@ -36,7 +36,7 @@ Wrap any upstream `stdio` MCP server without modifying its source code:
 
 - **Error pass-through:** Responses with `isError: true` are never modified.
 - **Minimum size guard:** Payloads smaller than `--min-size` (`150` bytes default, or `XRON_MIN_COMPRESS_SIZE`) pass through untouched with no `FORMAT_HINT`.
-- **Never-worse guarantee:** If `XRON.stringify(..., { level: 'auto' })` falls back to raw JSON, or if `FORMAT_HINT + compressed` is not smaller in UTF-8 bytes than the original JSON, the raw JSON is returned unchanged.
+- **Raw-JSON fallback:** If `XRON.stringify(..., { level: 'auto' })` falls back to raw JSON, or if `FORMAT_HINT + compressed` is not smaller in UTF-8 bytes than the original JSON, the raw JSON is returned unchanged.
 - **Clean flag separation:** Flags for `xron-mcp` (`--min-size`, `--version`, `--help`) must appear *before* `--wrap`; everything after `--wrap` is passed verbatim to the upstream server.
 
 ## 3. Self-Test (`doctor`)

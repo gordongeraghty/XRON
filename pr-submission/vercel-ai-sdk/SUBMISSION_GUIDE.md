@@ -13,7 +13,7 @@
 | `compressDataForPrompt()` | Utility function | Manual XRON compression for prompt injection |
 | `createXRONMessage()` | Utility function | Create AI SDK message with XRON-compressed content |
 
-The middleware uses `experimental_wrapLanguageModel` for drop-in integration — wrap any model and all JSON array content in system/user messages is automatically compressed. Zero-hallucination guarantee: `XRON.parse(XRON.stringify(data))` deep-equals the original — verified by $N$ cardinality headers and round-trip checksum.
+The middleware uses `experimental_wrapLanguageModel` for drop-in integration — wrap any model and all JSON array content in system/user messages is automatically compressed. Lossless round trip: `XRON.parse(XRON.stringify(data))` gives back the same JSON data. `@N` row counts and a CRC32 checksum detect cut or damaged text.
 
 ---
 
@@ -70,7 +70,7 @@ Create `packages/xron/package.json`:
 {
   "name": "@ai-sdk/xron",
   "version": "0.2.0",
-  "description": "XRON compression middleware for Vercel AI SDK — 60-80% token reduction",
+  "description": "XRON compression middleware for Vercel AI SDK",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
@@ -78,7 +78,7 @@ Create `packages/xron/package.json`:
     "test": "vitest run"
   },
   "dependencies": {
-    "xron-format": "^0.5.0"
+    "xron-format": "^0.7.0"
   },
   "peerDependencies": {
     "ai": ">=3.0.0"
