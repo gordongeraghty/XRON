@@ -97,6 +97,7 @@ describe('Unified Package & Ecosystem Manifest Contracts', () => {
     ['site/src/components/Header.tsx', /\bv(\d+\.\d+\.\d+)/g],
     ['site/src/pages/Spec.tsx', /xron-format v(\d+\.\d+\.\d+)/g],
     ['site/index.html', /(?:XRON v|"softwareVersion": ")(\d+\.\d+\.\d+)/g],
+    // Also re-render og-social-1280x640.png from this SVG.
     ['site/public/og-social-1280x640.svg', /XRON v(\d+\.\d+\.\d+)/g],
     ['docs/assets/architecture-dark.svg', /XRON v(\d+\.\d+\.\d+)/g],
     ['docs/assets/architecture-light.svg', /XRON v(\d+\.\d+\.\d+)/g],
