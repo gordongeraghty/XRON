@@ -514,6 +514,13 @@ const corpus: Record<string, unknown> = {
     b: `${i + 1} order shipped ${'xyz'[i]}`,
   })),
 
+  // ── A column mixing BigInt and Number ─────────────────────────────────
+  'numeric/bigint and number in one column': [{ v: 1n, w: 0 }, { v: 2, w: 0 }, { v: 3n, w: 0 }],
+  'numeric/large bigint and number in one column': rows(40, i => ({
+    v: i % 2 ? 9007199254740993n + BigInt(i) : i,
+    w: 0,
+  })),
+
   // ── Combined: dates and a large dictionary in one payload ─────────────
   'combined/dates plus 120-entry dictionary': (() => {
     const words = rows(120, i => `longtoken_${String(i).padStart(3, '0')}`)

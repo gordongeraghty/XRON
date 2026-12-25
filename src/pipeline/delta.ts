@@ -124,6 +124,9 @@ export function analyzeDeltaColumns(
       values[r] = rows[r][col];
     }
 
+    // The decoder returns a delta column as BigInt only when the header says so
+    if (schema.fieldTypes.get(col) !== 'bigint' && values.some(v => typeof v === 'bigint')) continue;
+
     // Check for temporal (ISO date string) sequential pattern first
     const temporalInfo = analyzeTemporalColumn(values, col);
     if (temporalInfo) {
