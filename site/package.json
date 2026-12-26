@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "gpt-tokenizer": "^2.1.2",
+    "gpt-tokenizer": "^4.1.2",
     "js-yaml": "^5.2.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
