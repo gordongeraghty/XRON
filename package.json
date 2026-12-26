@@ -98,7 +98,7 @@
     }
   },
   "devDependencies": {
-    "@langchain/core": "^1.5.5",
+    "@langchain/core": "^1.5.7",
     "@types/node": "^26.6.12",
     "tsup": "^9.0.0",
     "typescript": "^7.1.2",
