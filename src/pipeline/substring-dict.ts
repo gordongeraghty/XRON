@@ -17,6 +17,12 @@ export interface SubstringEntry {
   frequency: number;
 }
 
+// Bounds on the search, so a large table cannot take unbounded time or memory.
+// Past them the output is still lossless, only less compressed.
+const MAX_SEARCH_CHARS = 1_000_000;
+const MAX_SEARCH_STEPS = 4_000_000;
+const MAX_STORED_PIECES = 200_000;
+
 /**
  * Build a substring dictionary from a 2D cell array.
  * Only considers cells that are NOT already dict refs ($N), delta (+N), or repeat (~).
@@ -61,14 +67,16 @@ export function buildSubstringDictionary(
 ): SubstringEntry[] {
   // 1. Collect all eligible cell values
   const eligibleValues: string[] = [];
+  let charsLeft = MAX_SEARCH_CHARS;
   for (const row of cells) {
     for (const cell of row) {
       // Skip special values
       if (!cell || cell === '-' || cell === '~' || cell.startsWith('$') || cell.startsWith('+') || (cell.startsWith('-') && /^\-\d/.test(cell))) {
         continue;
       }
-      // Skip short values
-      if (cell.length < minLength) continue;
+      // Skip short values, and values that no longer fit in the search
+      if (cell.length < minLength || cell.length > charsLeft) continue;
+      charsLeft -= cell.length;
       eligibleValues.push(cell);
     }
   }
@@ -79,16 +87,42 @@ export function buildSubstringDictionary(
   // We use a sliding window over all values to find repeated substrings
   const substringFreq = new Map<string, number>();
 
+  // A longer substring can be in minFrequency values only if every minLength
+  // piece of it is, so count those pieces first and extend no further.
+  const pieceFreq = new Map<string, number>();
+  for (const val of eligibleValues) {
+    const seenInValue = new Set<string>();
+    for (let start = 0; start + minLength <= val.length; start++) {
+      const piece = val.slice(start, start + minLength);
+      if (!seenInValue.has(piece)) {
+        seenInValue.add(piece);
+        pieceFreq.set(piece, (pieceFreq.get(piece) ?? 0) + 1);
+      }
+    }
+  }
+
+  let stepsLeft = MAX_SEARCH_STEPS;
   for (const val of eligibleValues) {
     // Track which substrings we've seen in THIS value (avoid double-counting)
     const seenInValue = new Set<string>();
 
+    // common[i]: the minLength piece at i is frequent enough
+    const common: boolean[] = [];
+    for (let i = 0; i + minLength <= val.length; i++) {
+      common.push(pieceFreq.get(val.slice(i, i + minLength))! >= minFrequency);
+    }
+
     for (let start = 0; start < val.length; start++) {
       for (let len = minLength; len <= Math.min(val.length - start, 50); len++) {
+        // Stop at the first rare piece that the substring would take in
+        if (!common[start + len - minLength] || stepsLeft === 0) break;
+        stepsLeft--;
         const sub = val.slice(start, start + len);
         if (!seenInValue.has(sub)) {
           seenInValue.add(sub);
-          substringFreq.set(sub, (substringFreq.get(sub) ?? 0) + 1);
+          const freq = substringFreq.get(sub);
+          if (freq !== undefined) substringFreq.set(sub, freq + 1);
+          else if (substringFreq.size < MAX_STORED_PIECES) substringFreq.set(sub, 1);
         }
       }
     }
