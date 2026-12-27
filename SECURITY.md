@@ -37,7 +37,7 @@ If you discover a security vulnerability in XRON, please report it responsibly.
 
 This policy covers the unified `xron-format` npm package and its source code in this repository:
 
-- `src/`: core serialisation library (`xron-format`)
+- `src/`: core library and the combined launcher (`xron-format`)
 - `src/cli/`: command-line tool (`xron`)
 - `src/mcp/`: standalone MCP server and `--wrap` compression proxy (`xron-mcp`)
 - `src/integrations/`: optional LLM framework adapters
@@ -49,7 +49,7 @@ It also covers the agent skill in `skills/xron`.
 XRON is a **non-executable** data format. Key security properties:
 
 - **No code execution**: XRON documents cannot contain or trigger executable code
-- **No prototype pollution**: The parser does not assign to `__proto__`, `constructor`, or `prototype`
+- **No prototype pollution**: the parser drops keys named `__proto__`, `constructor` and `prototype`. Data that uses those names does not round-trip.
 - **No eval**: Parsing uses deterministic string operations only
 - **Bounded recursion**: Default maximum depth of 64 levels prevents stack overflow attacks
 - **Circular reference detection**: `XRON.stringify` throws on circular objects rather than entering infinite loops

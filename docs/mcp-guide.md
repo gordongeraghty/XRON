@@ -146,4 +146,4 @@ With `context-mode`, limit its `PostToolUse` matchers to shell, file and fetch t
 npx -y xron-format@latest doctor
 ```
 
-It checks a round trip with strict validation, that a small reply passes through, and that a path outside the folder is refused. It does not check your app's config.
+It checks a round trip with strict validation, that a small reply passes through, and the folder limit on `file_path`. It does not check your app's config.
