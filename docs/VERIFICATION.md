@@ -382,7 +382,7 @@ templates, which store the repeated parts of `name` and `email` once. The `auto`
 output has no delta-encoded columns.
 
 Employee-dataset percentages in this repository are not interchangeable. The
-47.8% above and the 64.5% in [BENCHMARKS.md](../BENCHMARKS.md) come from
+47.8% above and the 64.5% in [BENCHMARKS.md](https://github.com/gordongeraghty/XRON/blob/master/BENCHMARKS.md) come from
 different 500-row datasets, with different JSON token totals.
 
 ---
