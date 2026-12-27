@@ -23,7 +23,7 @@ npx -y xron-format@latest doctor
 **Check:** you see this line.
 
 ```text
-ok=true | PASS | xron-format v0.7.1 | round_trip=true small_passthrough=true path_airlock=true
+ok=true | PASS | xron-format v0.7.2 | round_trip=true small_passthrough=true path_airlock=true
 ```
 
 ## Step 3: Add XRON to your MCP app
@@ -254,13 +254,13 @@ console.log(restored);
 `@latest` can pick up a new release the next time your app starts. To stay on one version, name it:
 
 ```bash
-npx -y xron-format@0.7.1 doctor
+npx -y xron-format@0.7.2 doctor
 ```
 
 To start without reaching the npm registry, install once and point the config at the installed file:
 
 ```bash
-npm install -g xron-format@0.7.1
+npm install -g xron-format@0.7.2
 npm root -g
 ```
 

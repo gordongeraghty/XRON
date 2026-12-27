@@ -1,5 +1,29 @@
 # Changelog
 
+## xron-format 0.7.2 (2026-12-27)
+
+### Security
+Update if you use the MCP server on Windows, or if you decode XRON text that comes from someone else.
+- On Windows, the `file_path` check of `xron_compress` and `xron_analyze` could be passed with another spelling of a blocked file name, such as `.env::$DATA` or a short 8.3 name. The check now uses the name on disk.
+- The error for a `file_path` that is not JSON quoted the start of the file. It no longer does.
+- `maxDepth` did not apply to indented text, or to nesting that appears only when `@P` and `@T` are expanded. It now applies to every kind of nesting.
+- `xron_decompress` refuses a document that would decode to more than 100 million characters, and an XRON document without a valid `@C` line. A few small crafted documents could use a great deal of time or memory; they are now refused or read in time that grows with their size.
+- In strict mode, `parse` throws on a malformed `@C` line, and on a `@T` or `@X` column number that the table does not have.
+
+### Fixed
+- Columns and keys named `constructor`, `prototype` and `__proto__` were lost with no error. They are now kept.
+- Valid data with many brackets in its text, such as 70 comments holding `:(`, made `parse` throw "Maximum parsing depth exceeded".
+- `--wrap` on Windows: arguments with spaces, `&`, `%`, quotation marks and similar characters now reach `npx`, `npm`, `pnpm`, `yarn`, `bunx`, `.cmd` and `.bat` commands unchanged.
+- `--wrap`: apps that check output schemas refused compressed replies.
+- Level 3 and `auto` were slow, and could use gigabytes of memory, on large tables with long text. In one test, 5,000 rows of 100 characters took 0.5 seconds instead of 16.
+
+### Changed
+- `parse` can now return an object with its own `__proto__` key, as `JSON.parse` does. If you deep-merge data from someone else, filter that key first.
+- `--wrap` removes `outputSchema` from the tool list, and removes `structuredContent` from a reply only when the compressed text holds the same data.
+- `--wrap` on Windows removes one outer pair of quotation marks from an argument, because the 0.7.1 guide said to add one.
+- `--wrap` passes on text over 10 MB unchanged.
+- Tables with a great deal of text can compress slightly differently at level 3 and `auto`. They still decode to the same data.
+
 ## xron-format 0.7.1 (2026-12-25)
 
 ### Fixed

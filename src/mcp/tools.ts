@@ -12,9 +12,9 @@ export const SERVER_VERSION = (() => {
     const oneUp = path.resolve(dir, '../package.json');
     const twoUp = path.resolve(dir, '../../package.json');
     const pkgPath = fs.existsSync(oneUp) ? oneUp : twoUp;
-    return (JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string }).version ?? '0.7.1';
+    return (JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string }).version ?? '0.7.2';
   } catch {
-    return '0.7.1';
+    return '0.7.2';
   }
 })();
 

@@ -63,23 +63,25 @@ A text item in a reply is compressed only when all of these are true:
 
 Then the text becomes a legend line and the XRON. Wrap mode always uses `auto`, which can write delta columns.
 
-If XRON compresses a reply, it also removes the reply's `structuredContent`, which would otherwise repeat the data.
+If the reply's `structuredContent` holds the same data as the compressed text, XRON removes it, so the data is not sent twice. If it holds anything else, it stays.
 
 ### What it does not do
 
-- It does not change requests, tool lists, errors, images or resources.
-- It does not cut, split or cap a reply. A large reply stays large if it does not compress.
+- It does not change requests, errors, images or resources. In tool lists it changes one thing: it removes `outputSchema` (see below).
+- It does not cut, split or cap a reply. A large reply stays large if it does not compress. Text over 10 MB passes through as it is.
 - No flag switches it off for one tool.
 
-### Clients that check output schemas reject compressed replies
+### Tools with an output schema
 
-A tool can declare an `outputSchema`. The official MCP TypeScript SDK then requires `structuredContent` in the reply. Because wrap mode removes it, the call fails with:
+A tool can declare an `outputSchema`. Clients such as the official MCP TypeScript SDK then refuse a reply without `structuredContent`. So wrap mode removes `outputSchema` from the tool list, and such clients accept compressed replies. If your app needs the schemas or `structuredContent`, do not wrap that server.
+
+Versions before 0.7.2 left the schema in place, and the call failed with:
 
 ```text
 MCP error -32600: Tool read_text_file has an output schema but did not return structured content
 ```
 
-We saw this with `@modelcontextprotocol/server-filesystem`, whose tools declare output schemas. For such a server, do not wrap it: ask the agent to use `xron_compress` with `file_path` instead. Raising `--min-size` above the reply size also passes replies through.
+If you see this, use `xron-format@latest` and restart the app.
 
 ### The wrapped server's environment
 
@@ -87,13 +89,13 @@ The wrapped server receives the same environment variables as XRON and can use t
 
 ### Windows: arguments with spaces or `&`
 
-When the wrapped command is `npx`, `npm`, `pnpm`, `yarn`, `bunx`, or a `.cmd` or `.bat` file, arguments go through the Windows shell without quoting. A space splits an argument, and `&` cuts it off. Put an extra pair of double quotes inside the argument:
+Write the argument as it is. XRON quotes it for you:
 
 ```json
-"args": ["-y", "xron-format@latest", "--wrap", "npx", "-y", "@modelcontextprotocol/server-filesystem", "\"C:/My Data\""]
+"args": ["-y", "xron-format@latest", "--wrap", "npx", "-y", "@modelcontextprotocol/server-filesystem", "C:/My Data"]
 ```
 
-Or run the server with `node` and the path to its file, which does not use the shell.
+Versions before 0.7.2 split such arguments and needed an extra pair of quotation marks inside each one. That form still works: XRON removes the outer pair. An argument that holds a line break is refused.
 
 ### Examples
 

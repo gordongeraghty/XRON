@@ -57,6 +57,4 @@ const text = XRON.stringify(data, { level: 'auto', minCompressSize: 150 });
 const back = XRON.parse(text, { strictValidation: true });
 ```
 
-Keys named `__proto__`, `constructor` or `prototype` are dropped on parse. Rename them first.
-
 More: [MCP guide](https://github.com/gordongeraghty/XRON/blob/master/docs/mcp-guide.md) and [reference](https://github.com/gordongeraghty/XRON/blob/master/docs/reference.md).

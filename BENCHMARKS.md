@@ -2,7 +2,7 @@
 
 Token counts use the real `o200k_base` tokenizer (`gpt-tokenizer`). Results depend on your data. Both JSON baselines are given: pretty (two-space indent) and minified.
 
-## 1. Results for 0.7.1
+## 1. Results for 0.7.2
 
 Build first: `npm ci && npm run build && npm ci --prefix site`.
 

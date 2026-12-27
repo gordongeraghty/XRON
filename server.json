@@ -3,7 +3,7 @@
   "name": "io.github.gordongeraghty/xron",
   "title": "XRON Compression Engine, CLI & MCP Proxy",
   "description": "Lossless JSON-to-XRON compressor and MCP --wrap proxy. Cuts tool context by up to 80%.",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "repository": {
     "url": "https://github.com/gordongeraghty/XRON",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "npm",
       "identifier": "xron-format",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "transport": {
         "type": "stdio"
       }

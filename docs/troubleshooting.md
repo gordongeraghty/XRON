@@ -8,9 +8,10 @@
 | `xron_compress` or `auto` returned plain JSON | The input is under the minimum size (150 bytes in the MCP server), or no level has a lower estimate | This is intended. To force XRON, use level `2` |
 | `parse` logged `Checksum mismatch` but returned data | Strict validation is off | Pass `{ strictValidation: true }` and get the text again |
 | `Checksum mismatch` or a row-count error is thrown | The text was cut, edited, or its line endings became CRLF | Send the whole text unchanged |
-| A wrapped tool fails with `has an output schema but did not return structured content` | Wrap mode removed `structuredContent` | Do not wrap that server ([details](mcp-guide.md#clients-that-check-output-schemas-reject-compressed-replies)) |
-| On Windows, a wrapped server gets half an argument | A space or `&` in an argument | Add inner quotes ([details](mcp-guide.md#windows-arguments-with-spaces-or-)) |
-| Node prints `DEP0190` when wrapping `npx` on Windows | The wrapped command goes through the Windows shell | It is a warning. Check argument quoting as above |
+| A wrapped tool fails with `has an output schema but did not return structured content` | A version before 0.7.2 | Use `xron-format@latest` and restart the app ([details](mcp-guide.md#tools-with-an-output-schema)) |
+| On Windows, a wrapped server gets half an argument | A version before 0.7.2, and a space or `&` in an argument | Use `xron-format@latest` and restart the app ([details](mcp-guide.md#windows-arguments-with-spaces-or-)) |
+| `xron_decompress` says `has no @C checksum on its second line` | The checksum line was lost, so the text cannot be checked | Get the whole text again |
+| `Maximum decoded length exceeded` | The text would decode to more than 100 million characters | If you trust it, decode it with `xron decompress` |
 | A command seems to hang | It started the MCP server, which waits for messages. Any word other than `compress`, `decompress`, `analyze` or `doctor` does this | Press Ctrl+C and check the spelling |
 | `npx -y xron-format@latest --help` shows only server help | That entry point is the server | `npx -y -p xron-format@latest xron --help` |
 | `analyze` says `estimated` | No tokenizer found | [Install one beside XRON](choosing-a-level.md#measure-your-own-data) |
@@ -18,7 +19,7 @@
 | `unknown option '-y'` or `Unrecognized flag: -y` when adding the server | Windows PowerShell dropped the two dashes | Keep the quotes: `claude mcp add xron "--" npx -y xron-format@latest` |
 | Your agent does not list the `xron` tools | XRON was added to another project, the app has not reloaded the config, or Node is too old | [Add it for every project](quick-start.md#step-3-add-xron-to-your-mcp-app), check `node --version`, restart the app |
 | `require('xron-format/vercel')` fails | The subpaths are ESM only | Use `import` |
-| A value changed or a key is missing after a round trip | Not JSON data, or a reserved key name | See [what does not round-trip](reference.md#what-does-not-round-trip) |
+| A value changed or a key is missing after a round trip | Not JSON data, or a version before 0.7.2 and a column named `constructor`, `prototype` or `__proto__` | See [what does not round-trip](reference.md#what-does-not-round-trip) |
 | Data from 0.4.1 or earlier looks wrong | Faults in those versions | [Upgrading](upgrading.md) |
 
 ## Collecting diagnostics safely
