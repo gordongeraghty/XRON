@@ -11,7 +11,7 @@
  */
 
 import { XronLevel } from '../types.js';
-import { escapeValue, needsQuoting } from '../format/escape.js';
+import { escapeValue, needsQuoting, unescapeValue } from '../format/escape.js';
 
 // ISO date pattern: 2026-04-01, 2026-04-01T14:30:00Z, etc.
 //
@@ -116,7 +116,7 @@ export function decodeTypedValue(raw: string, level: XronLevel): any {
 
   // Quoted string
   if (raw.startsWith('"') && raw.endsWith('"')) {
-    return unescapeQuoted(raw);
+    return unescapeValue(raw);
   }
 
   // BigInt literal: an explicit trailing 'n'.
@@ -264,27 +264,4 @@ export function base62ToUuid(b62: string): string {
 
   // Format as UUID
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
-}
-
-/**
- * Unescape a quoted string.
- */
-function unescapeQuoted(value: string): string {
-  const inner = value.slice(1, -1);
-  let result = '';
-  for (let i = 0; i < inner.length; i++) {
-    if (inner[i] === '\\' && i + 1 < inner.length) {
-      switch (inner[i + 1]) {
-        case '\\': result += '\\'; i++; break;
-        case '"': result += '"'; i++; break;
-        case 'n': result += '\n'; i++; break;
-        case 'r': result += '\r'; i++; break;
-        case 't': result += '\t'; i++; break;
-        default: result += '\\' + inner[i + 1]; i++; break;
-      }
-    } else {
-      result += inner[i];
-    }
-  }
-  return result;
 }

@@ -33,6 +33,8 @@ export function encodePositionalRows(
   fieldSep: string = ', ',
 ): string[] {
   const rows: string[] = [];
+  const byName = new Map<string, SchemaDefinition>();
+  for (const s of allSchemas.values()) byName.set(s.name, s);
 
   for (const item of items) {
     const values: string[] = [];
@@ -43,7 +45,7 @@ export function encodePositionalRows(
 
       if (nestedSchemaName && value !== null && typeof value === 'object' && !Array.isArray(value)) {
         // Encode as nested schema reference: SchemaName(val1, val2, ...)
-        const nestedSchema = findSchemaByName(allSchemas, nestedSchemaName);
+        const nestedSchema = byName.get(nestedSchemaName);
         if (nestedSchema) {
           const len = nestedSchema.fields.length;
           const nestedValues = new Array(len);

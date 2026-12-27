@@ -137,9 +137,10 @@ function collectShapes(
     }
   }
 
-  // Recurse into values
+  // Recurse into values. A name is guessed from the last key only, and a very
+  // long key would be kept once for each shape under it.
   for (const key of keys) {
-    collectShapes(value[key], shapes, `${path}.${key}`, seenSet);
+    collectShapes(value[key], shapes, key.length > 64 ? '' : `.${key}`, seenSet);
   }
 }
 

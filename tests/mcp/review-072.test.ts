@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleStandaloneToolCall, resolveWorkspaceSafePath } from '../../src/mcp/tools.js';
+import { XRON } from '../../src/index.js';
 import { crc32Hex } from '../../src/utils/crc32.js';
 
 const DIST_MCP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../dist/mcp.js');
@@ -17,6 +18,19 @@ describe('xron_decompress output size', () => {
     });
     expect(res.isError).toBe(true);
     expect(res.content[0].text).toContain('Maximum decoded length exceeded');
+  });
+});
+
+describe('xron_decompress limits', () => {
+  it('reads back a table of one-value rows from nearly 10 MB of JSON', async () => {
+    const xron_text = XRON.stringify(Array(2_400_000).fill([1]), { level: 2 });
+    const res = await handleStandaloneToolCall('xron_decompress', { xron_text });
+    expect(res.isError).toBeUndefined();
+  });
+
+  it('says so when there is only a legend line', async () => {
+    const res = await handleStandaloneToolCall('xron_decompress', { xron_text: '[XRON hint only' });
+    expect(res.content[0].text).toContain('no document');
   });
 });
 

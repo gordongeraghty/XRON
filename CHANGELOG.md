@@ -13,7 +13,7 @@ Update if you use the MCP server or `--wrap`, or if you decode XRON text that co
 - In strict mode, `parse` throws on a malformed or second `@C` line, on a second `@T` line for a column, and on a `@T` or `@X` column number that the table does not have.
 
 ### Fixed
-- **Long numeric IDs changed with no error** in `--wrap`, `xron_compress` and `xron compress`. For example, `1234567890123456789` came back as `1234567890123456800`. JavaScript cannot keep such numbers, so replies and files that hold one are now passed on as plain JSON. IDs written as text were never affected.
+- **Long numbers changed with no error** in `--wrap`, `xron_compress` and `xron compress`. For example, `1234567890123456789` came back as `1234567890123456800`. Some decimals with more than 15 digits, such as exact money amounts, changed too. JavaScript cannot keep such numbers, so replies and files that hold one are now passed on as plain JSON. Numbers written as text were never affected.
 - Columns and keys named `constructor`, `prototype` and `__proto__` were lost with no error. They are now kept.
 - Valid data with many brackets in its text, such as 70 comments holding `:(`, made `parse` throw "Maximum parsing depth exceeded".
 - `--wrap` on Windows: arguments with spaces, `&`, `%`, quotation marks and similar characters now reach `npx`, `npm`, `pnpm`, `yarn`, `bunx`, `.cmd` and `.bat` commands unchanged.

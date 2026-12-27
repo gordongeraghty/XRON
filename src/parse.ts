@@ -45,7 +45,7 @@ interface ParseState {
 const FIELD_COST = 8;
 
 /** What a table row costs, however few or short its fields: a row is an object or array. */
-const ROW_COST = 50;
+const ROW_COST = 30;
 
 /**
  * Parse an XRON string back to a JavaScript value.
@@ -204,6 +204,7 @@ function parseDocument(input: string, state: ParseState): XronDocument {
   let deltaColumnHeader: number[] | null = null;
   let checksumSeen = false;
   const templateColumns = new Set<number>();
+  let secondTemplate = false; // reported once
 
   while (lineIdx < lines.length) {
     const line = lines[lineIdx].trim();
@@ -290,7 +291,8 @@ function parseDocument(input: string, state: ParseState): XronDocument {
         if (tmpl) {
           // The encoder writes at most one template per column.
           if (templateColumns.has(tmpl.columnIndex)) {
-            validationIssue(`XRON: A second @T for column ${tmpl.columnIndex}`, strict);
+            if (!secondTemplate) validationIssue(`XRON: A second @T for column ${tmpl.columnIndex}`, strict);
+            secondTemplate = true;
           } else {
             templateColumns.add(tmpl.columnIndex);
             columnTemplates.push(tmpl);
@@ -501,8 +503,11 @@ function decodeSchemaRows(
 
   // A column index from a header must name a column of this schema. A huge one
   // would otherwise make every row that long.
+  const reported = new Set<string>(); // once for each kind of header
   const isColumn = (header: string, col: number): boolean => {
     if (col >= 0 && col < schema.fields.length) return true;
+    if (reported.has(header)) return false;
+    reported.add(header);
     validationIssue(
       `XRON: ${header} names column ${col}, but schema ${schema.name} has ${schema.fields.length}`,
       state.strict,

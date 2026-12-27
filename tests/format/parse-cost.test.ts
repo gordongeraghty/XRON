@@ -31,6 +31,20 @@ describe('decoding time', () => {
     within(1000, () => expect(parse(doc)).toEqual([1]));
   });
 
+  it('keeps quoted text in one piece, not one for each character', () => {
+    const doc = `@v3\n@S A: a\n@X:\n@P: ${'x'.repeat(1_000_000)}\n@N20 A\n${'"%0;"\n'.repeat(20)}`.trimEnd();
+    const before = process.memoryUsage().heapUsed;
+    const out = parse(doc) as { a: string }[];
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(200_000_000);
+    expect(out[19].a.length).toBe(1_000_000);
+  });
+
+  it('warns once, not once for each wrong column number', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    parse(`@v3\n@S A: a\n@X: ${'9,8,'.repeat(1000)}7\n${'@T 0: x{}\n'.repeat(1000)}@N1 A\n1`);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it('refuses a base62 UUID over 22 characters at once', () => {
     const doc = `@v3\n[^${'z'.repeat(200_000)}]`;
     within(500, () => expect(() => parse(doc)).toThrow(/base62/));

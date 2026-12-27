@@ -90,7 +90,9 @@ describe.runIf(process.platform === 'win32')('--wrap of a .cmd file on Windows',
     fs.mkdirSync(cwd);
     fs.writeFileSync(path.join(cwd, 'npx.cmd'), '@echo planted\r\n');
     fs.writeFileSync(path.join(dir, 'npx.cmd'), '@echo from PATH\r\n');
-    expect((await wrap('npx', [], cwd)).stdout.trim()).toBe('from PATH');
+    for (const name of ['npx', 'npx.cmd', 'NPX.CMD']) {
+      expect((await wrap(name, [], cwd)).stdout.trim(), name).toBe('from PATH');
+    }
   });
 
   it('keeps the exit code of the child', async () => {

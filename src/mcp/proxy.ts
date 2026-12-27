@@ -135,7 +135,7 @@ export function startProxyServer(
   upstreamArgs: string[],
   minCompressSize: number,
 ): void {
-  const bareTool = /^(npx|npm|pnpm|yarn|bunx)$/i;
+  const bareTool = /^(npx|npm|pnpm|yarn|bunx)(\.(cmd|bat))?$/i;
   const needsWinShell =
     process.platform === 'win32' &&
     (/\.(cmd|bat)$/i.test(upstreamCommand) || bareTool.test(path.basename(upstreamCommand)));

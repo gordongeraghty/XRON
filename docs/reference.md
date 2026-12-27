@@ -65,7 +65,7 @@ Strict mode checks the `@C` line if there is one. It accepts XRON with no `@C` l
 | `Date` | A `Date` or its ISO text, depending on where it sits |
 | `NaN`, `Infinity` | `null` |
 
-**Long numbers in JSON text.** `JSON.parse` itself rounds a whole number above about 9 quadrillion (2^53), such as the ID `1234567890123456789`, before XRON sees it. In your own code, keep such IDs as text or `BigInt`. The command line, `xron_compress` and wrap mode work from JSON text, so they check for this and pass the JSON on unchanged. At levels 1, 2 and 3 they give an error.
+**Long numbers in JSON text.** `JSON.parse` itself rounds a number that JavaScript cannot keep, before XRON sees it. Examples are most whole numbers above about 9 quadrillion (2^53), such as the ID `1234567890123456789`, and some decimals with more than 15 digits. In your own code, keep such IDs as text or `BigInt`, and such decimals as text. The command line, `xron_compress` and wrap mode work from JSON text, so they check for this and pass the JSON on unchanged. At levels 1, 2 and 3 they give an error.
 
 `BigInt` is kept. For other JavaScript values, pass `JSON.parse(JSON.stringify(data))` to `stringify`.
 

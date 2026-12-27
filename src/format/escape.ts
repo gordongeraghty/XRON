@@ -111,6 +111,10 @@ export function escapeKey(value: string): string {
   return quote(value);
 }
 
+const ESCAPES: Record<string, string | undefined> = {
+  '\\': '\\', '"': '"', n: '\n', r: '\r', t: '\t',
+};
+
 /**
  * Unescape a quoted string from XRON input.
  */
@@ -118,24 +122,8 @@ export function unescapeValue(value: string): string {
   if (!value.startsWith('"') || !value.endsWith('"')) {
     return value;
   }
-  const inner = value.slice(1, -1);
-  let result = '';
-  for (let i = 0; i < inner.length; i++) {
-    if (inner[i] === '\\' && i + 1 < inner.length) {
-      const next = inner[i + 1];
-      switch (next) {
-        case '\\': result += '\\'; i++; break;
-        case '"': result += '"'; i++; break;
-        case 'n': result += '\n'; i++; break;
-        case 'r': result += '\r'; i++; break;
-        case 't': result += '\t'; i++; break;
-        default: result += '\\' + next; i++; break;
-      }
-    } else {
-      result += inner[i];
-    }
-  }
-  return result;
+  // One replace: adding characters one by one keeps a memory node for each.
+  return value.slice(1, -1).replace(/\\([\s\S])/g, (pair, ch: string) => ESCAPES[ch] ?? pair);
 }
 
 /**

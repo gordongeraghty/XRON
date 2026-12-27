@@ -142,12 +142,12 @@ describe('parser decoded-length limit', () => {
     ['@D references', `@v2\n@D: ${long}\n@A 1 3\n$0, $0, $0`, 200],
     ['@P references', `@v3\n@S A: c\n@P: ${long}\n@N1 A\n%0;%0;%0;`, 200],
     ['@T prefix and suffix', `@v2\n@S A: c\n@T 0: ${long}{}${long}\n@N2 A\n1\n2`, 200],
-    ['empty @T applications', `@v2\n@S A: c\n${'@T 0: {}\n'.repeat(50)}@N2 A\n1\n2`, 119],
-    ['~ copies in an @N table', `@v3\n@S A: c\n@X:\n@N4 A\n${long}\n~\n~\n~`, 300],
-    ['~ copies in an @A table', `@v3\n@A 4 1\n${long}\n~\n~\n~`, 300],
-    ['numeric delta cells', `@v3\n@S A: c\n@X: 0\n@N4 A\n${'1'.repeat(15)}\n+1\n+1\n+1`, 250],
-    ['temporal delta cells', '@v3\n@S A: c\n@X: 0\n@N3 A\n20260101T000000Z\n+1s\n+1s', 190],
-    ['bigint delta cells', `@v3\n@S A: c?i\n@X: 0\n@N4 A\n${'9'.repeat(100)}n\n+1\n+1\n+1`, 300],
+    ['empty @T applications', `@v2\n@S A: c\n${'@T 0: {}\n'.repeat(50)}@N2 A\n1\n2`, 79],
+    ['~ copies in an @N table', `@v3\n@S A: c\n@X:\n@N4 A\n${long}\n~\n~\n~`, 220],
+    ['~ copies in an @A table', `@v3\n@A 4 1\n${long}\n~\n~\n~`, 220],
+    ['numeric delta cells', `@v3\n@S A: c\n@X: 0\n@N4 A\n${'1'.repeat(15)}\n+1\n+1\n+1`, 170],
+    ['temporal delta cells', '@v3\n@S A: c\n@X: 0\n@N3 A\n20260101T000000Z\n+1s\n+1s', 130],
+    ['bigint delta cells', `@v3\n@S A: c?i\n@X: 0\n@N4 A\n${'9'.repeat(100)}n\n+1\n+1\n+1`, 220],
     ['field names in a table', `@v2\n@S A: ${long}\n@N3 A\n1\n2\n3`, 200],
     ['field names in schema instances', `@v2\n@S A: ${long}\n[\nA(1)\nA(2)\nA(3)\n]`, 200],
   ];
@@ -158,19 +158,19 @@ describe('parser decoded-length limit', () => {
   });
 
   // In JSON each field costs its name, two quotes, a colon, a comma and a value.
-  // Each row costs 50 more.
+  // Each row costs 30 more.
   it('charges every field more than its name', () => {
     const doc = `@v2\n@S A: c\n@N100 A\n${'1\n'.repeat(100)}`;
-    expect(() => parseWithLimit(doc, undefined, 5900)).not.toThrow();
-    expect(() => parseWithLimit(doc, undefined, 5899)).toThrow(TOO_LONG);
+    expect(() => parseWithLimit(doc, undefined, 3900)).not.toThrow();
+    expect(() => parseWithLimit(doc, undefined, 3899)).toThrow(TOO_LONG);
   });
 
   it.each([
     ['a schema table', `@v2\n@S A: c\n@N100 A\n${'1\n'.repeat(100)}`],
     ['an @A table', `@v2\n@A 100 1\n${'1\n'.repeat(100)}`],
-  ])('charges 50 for every row of %s', (_, doc) => {
-    expect(() => parseWithLimit(doc, undefined, 4999)).toThrow(TOO_LONG);
-    expect(() => parseWithLimit(doc, undefined, 5900)).not.toThrow();
+  ])('charges 30 for every row of %s', (_, doc) => {
+    expect(() => parseWithLimit(doc, undefined, 2999)).toThrow(TOO_LONG);
+    expect(() => parseWithLimit(doc, undefined, 3900)).not.toThrow();
   });
 
   it('is unlimited in the library', () => {

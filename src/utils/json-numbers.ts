@@ -24,21 +24,23 @@ export function holdsInexactNumber(json: string): boolean {
   return false;
 }
 
+/** Is the number that JavaScript writes back the same decimal number? */
 function isKept(token: string): boolean {
+  // Up to 15 digits and no exponent is always kept.
+  if (token.length <= 15 && !/e/i.test(token)) return true;
   const value = Number(token);
-  if (!Number.isFinite(value)) return false;
-  if (/^-?\d+$/.test(token)) return BigInt(token) === BigInt(value);
+  return Number.isFinite(value) && decimal(String(value)) === decimal(token);
+}
 
-  // At most 17 significant digits. Leading zeros do not count, and neither do
-  // trailing zeros after the decimal point.
-  let digits = token.split(/[eE]/)[0].replace('-', '');
-  if (digits.includes('.')) {
-    let end = digits.length;
-    while (digits[end - 1] === '0') end--;
-    digits = digits.slice(0, end).replace('.', '');
-  }
-  digits = digits.replace(/^0+/, '');
-  // Zero, though it holds other digits: too small to keep
-  if (value === 0 && digits !== '') return false;
-  return digits.length <= 17;
+/** One form for every way to write a number: its digits without outer zeros, and its power of ten. */
+function decimal(token: string): string {
+  const [mantissa, exponent = '0'] = token.replace(/^-/, '').split(/e/i);
+  const [whole, fraction = ''] = mantissa.split('.');
+  const digits = whole + fraction;
+  let start = 0;
+  while (digits[start] === '0') start++;
+  let end = digits.length;
+  while (end > start && digits[end - 1] === '0') end--;
+  if (start === end) return '0';
+  return `${digits.slice(start, end)}e${Number(exponent) - fraction.length + digits.length - end}`;
 }

@@ -16,6 +16,22 @@ describe('encoding time and size', () => {
   const a = 'a'.repeat(n);
   const rest = 'a'.repeat(n / 2) + 'b' + 'c'.repeat(n / 2);
 
+  it('does not keep a long key once for each object shape', () => {
+    const inner: unknown[] = [];
+    for (let i = 0; i < 300; i++) inner.push({ [`a${i}`]: 0, b: 0 }, { [`a${i}`]: 1, b: 1 });
+    const data = { ['k'.repeat(200_000)]: inner };
+    const text = within(2000, () => XRON.stringify(data, { level: 1 }));
+    expect(text.length).toBeLessThan(1_000_000);
+    expect(XRON.parse(text, { strictValidation: true })).toEqual(data);
+  });
+
+  it('finds the schema of a nested object without a search', () => {
+    const row = () => Object.fromEntries(Array.from({ length: 12_000 }, (_, i) => [`k${i}`, { [`a${i}`]: 1, b: 0 }]));
+    const data = [row(), row()];
+    const text = within(3000, () => XRON.stringify(data, { level: 2 }));
+    expect(XRON.parse(text, { strictValidation: true })).toEqual(data);
+  });
+
   it('finds a common prefix in linear time', () => {
     within(1000, () => detectColumnTemplates([[`${a}x`], [rest]]));
   });

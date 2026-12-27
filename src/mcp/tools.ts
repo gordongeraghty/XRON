@@ -422,6 +422,7 @@ export async function handleStandaloneToolCall(
         stripped = nlIdx === -1 ? '' : xronText.slice(nlIdx + 1);
       }
       stripped = stripMetaComment(stripped);
+      if (!stripped.trim()) throw new Error('xron_text holds no document');
       assertVerifiable(stripped);
       const parsed = parseWithLimit(stripped, { strictValidation: true }, MAX_DECODED_LENGTH);
       const pretty = args.pretty === true;
