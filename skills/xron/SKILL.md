@@ -1,43 +1,62 @@
 ---
 name: xron
-description: Compress structured data with XRON to reduce LLM token usage by up to 80%, depending on the data. Use when handling large JSON datasets, API responses, or database results in agent conversations.
+description: Compress large arrays of JSON records with XRON so they cost fewer tokens. Use when about to read a large JSON file of rows, when setting up an MCP server that returns many rows, or when code passes database or API results to a model.
 ---
 
-# XRON Compression Skill
+# XRON
 
-When you encounter large structured JSON data (arrays of objects, API responses, database query results), compress it with XRON to save tokens and stay underneath 8-10 KiB MCP inline output limits.
+XRON writes an array of records with the keys once. Code can decode it back to the same JSON data.
 
-## When to Use
-- Receiving large JSON responses from MCP tools (BigQuery, Google Ads, Postgres, REST APIs)
-- Storing structured data in context or memory
-- Passing data between agents
-- Any JSON array with 3+ objects sharing the same schema
+## Check the shape first
 
-## How to Compress
+It makes a table only when the **top-level value** is an array of two or more objects with the same two or more keys, in the same order. `{"rows": [...]}` gets little benefit. In code, pass the array itself (`XRON.stringify(reply.rows)`) and send the other fields separately.
+
+## When it saves tokens
+
+| Situation | Do this |
+| :--- | :--- |
+| A large JSON file you have not read yet | Call `xron_compress` with `file_path`, and do not open the file another way |
+| A server that returns large arrays | Wrap it: `npx -y xron-format@latest --wrap <command>` |
+| Code that builds a prompt | Use `XRON.stringify` before the model call |
+| The JSON is already in the conversation | Do nothing. Passing it as `json_text` costs more, not less |
+
+## Tools
+
+- `xron_compress`: `file_path` or `json_text`, optional `level` (`"auto"`, `"1"`, `"2"`, `"3"`). Use `"2"` when you must read exact values.
+- `xron_analyze`: `file_path` or `json_text`. Reports sizes and token counts. Run it if you are unsure.
+- `xron_decompress`: `xron_text`. Returns JSON and throws on damaged text.
+
+`file_path` is limited to the folder the server was started in.
+
+## Reading XRON
+
+| Mark | Meaning |
+| :--- | :--- |
+| `@S A: f1, f2` | Column names |
+| `@N5 A` | Five rows follow |
+| `@D: a, b` then `$0`, `$1` | Repeated text and references to it |
+| `@T 1: pre{}post` | Column 1 (counted from 0) has this text around each cell |
+| `@P: text` then `%0;` | A repeated fragment |
+| `@X: 0, 3` | These columns hold differences: `+1`, `+86400s` (seconds) |
+| `~` | Same as the row above |
+| `-` | `null` |
+| `@C` | Checksum |
+
+For exact values in a delta column, call `xron_decompress`. Do not add them up yourself.
+
+## Library
+
 ```typescript
 import { XRON } from 'xron-format';
-const compressed = XRON.stringify(data, { level: 'auto', minCompressSize: 150 });
+
+const data = [
+  { id: 1, team: 'Sales' },
+  { id: 2, team: 'Sales' },
+];
+const text = XRON.stringify(data, { level: 'auto', minCompressSize: 150 });
+const back = XRON.parse(text, { strictValidation: true });
 ```
 
-## How to Decompress
-```typescript
-const original = XRON.parse(compressed, { strictValidation: true });
-```
+Keys named `__proto__`, `constructor` or `prototype` are dropped on parse. Rename them first.
 
-## Reading XRON Format
-XRON is human-readable. Key patterns:
-- `@v2` / `@v3`: version header
-- `@C <hex>`: CRC32 payload integrity checksum
-- `@S Name: field1, field2`: schema definition
-- `@D: val1, val2`: dictionary (repeated multi-token values)
-- `@X: col1, col2`: delta-encoded column indices
-- `@N<count> <schema>`: row cardinality guard
-- `$0`, `$1`: dictionary references
-- `+1`, `+5`, `+86400s`: numeric or temporal delta values
-- `~`: repeat previous row's value in the same column
-
-## Rules
-- Always use `level: 'auto'` unless you have a specific reason not to.
-- XRON is lossless: `XRON.parse(XRON.stringify(data))` gives back the same JSON data.
-- Do NOT compress payloads smaller than `150` bytes; `level: 'auto'` with `minCompressSize: 150` returns raw JSON automatically.
-- For files and pipes, use the CLI: `npx -y xron-format@latest compress data.json`.
+More: [MCP guide](https://github.com/gordongeraghty/XRON/blob/master/docs/mcp-guide.md) and [reference](https://github.com/gordongeraghty/XRON/blob/master/docs/reference.md).

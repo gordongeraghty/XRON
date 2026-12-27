@@ -1,17 +1,27 @@
 # XRON (Extensible Reduced Object Notation)
 
-> Zero-dependency unified npm package (`xron-format@0.7.1`) combining lossless JSON-to-XRON serialisation, CLI, dual-mode MCP `--wrap` proxy, and LangChain/LlamaIndex/Vercel adapters, with CRC32 `@C` checksums and `@N` cardinality guards. Round-trip test record: docs/VERIFICATION.md.
+> Zero-dependency npm package (`xron-format@0.7.1`) that writes arrays of JSON records in less space. It holds a library, a command-line tool, an MCP server with a `--wrap` proxy, and LangChain, LlamaIndex and Vercel AI SDK helpers. Code can decode the text back to the same JSON data.
 
-## Entrypoints (All in `xron-format`)
-- Library: `import { XRON } from 'xron-format'` (ESM + CJS + `.d.ts`, BigInt-safe, BPE token-aware `level: 'auto'`)
-- MCP Server & Proxy: `npx -y xron-format@latest` (Standalone) or `npx -y xron-format@latest --wrap <cmd>` (Proxy)
-- CLI: `npx -y xron-format@latest compress|decompress|analyze|doctor`
-- Subpath Adapters: `xron-format/langchain`, `xron-format/llamaindex`, `xron-format/vercel`
+Tables are encoded only when the top-level value is an array of two or more objects with the same two or more keys in the same order. `{"rows": [...]}` is written inline with every key repeated, so pass the array itself. Lossless does not mean that a model reads the text as well as JSON.
 
-## Core Documentation
-- [Interactive Playground & MCP Config Builder](https://gordongeraghty.github.io/XRON/): Live `o200k_base` token comparison and host config generator.
-- [GitHub Repository & Quick Start](https://github.com/gordongeraghty/XRON): API reference, payload-size thresholds, and MCP host configuration.
-- [Format Specification](https://github.com/gordongeraghty/XRON/blob/master/FORMAT_SPEC.md): Wire grammar for `@v`, `@C`, `@S`, `@D`, `@T`, `@P`, `@X`, `@N`, and `@A`.
-- [Benchmarks & Token Floor Study](https://github.com/gordongeraghty/XRON/blob/master/BENCHMARKS.md): Measured `o200k_base` token reductions by payload shape.
-- [Lossless Verification Record](https://github.com/gordongeraghty/XRON/blob/master/docs/VERIFICATION.md): Property corpus, independent fuzz audits, and reproduction commands.
-- [Author Write-Up](https://gordongeraghty.com/work/xron): Engineering rationale, honest negative cases, and interactive trade-off analysis.
+## Entry points
+- Library: `import { XRON } from 'xron-format'`
+- MCP server: `npx -y xron-format@latest`, or `npx -y xron-format@latest --wrap <command>`
+- Command line: `npx -y xron-format@latest compress|decompress|analyze|doctor`
+- Helpers (ESM only): `xron-format/langchain`, `xron-format/llamaindex`, `xron-format/vercel`
+
+## Guides
+- [Documentation hub](https://github.com/gordongeraghty/XRON/blob/master/docs/README.md)
+- [Quick start](https://github.com/gordongeraghty/XRON/blob/master/docs/quick-start.md): setup for each MCP app.
+- [MCP guide](https://github.com/gordongeraghty/XRON/blob/master/docs/mcp-guide.md): when each mode saves tokens, wrap mode and its limits.
+- [Reference](https://github.com/gordongeraghty/XRON/blob/master/docs/reference.md): functions, options, flags, tools and what does not round-trip.
+- [Choosing a level](https://github.com/gordongeraghty/XRON/blob/master/docs/choosing-a-level.md): data shape, levels and measuring.
+- [Upgrading](https://github.com/gordongeraghty/XRON/blob/master/docs/upgrading.md): 0.4.1 and earlier can return wrong data with no error.
+- [Troubleshooting](https://github.com/gordongeraghty/XRON/blob/master/docs/troubleshooting.md)
+
+## Project
+- [Format specification](https://github.com/gordongeraghty/XRON/blob/master/FORMAT_SPEC.md)
+- [Benchmarks](https://github.com/gordongeraghty/XRON/blob/master/BENCHMARKS.md)
+- [Verification](https://github.com/gordongeraghty/XRON/blob/master/docs/VERIFICATION.md)
+- [Playground and MCP config builder](https://gordongeraghty.github.io/XRON/)
+- [Author write-up](https://gordongeraghty.com/work/xron)
