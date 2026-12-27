@@ -36,8 +36,10 @@ Use xron_compress with file_path "exports/report.json" and summarise the data fr
 ```
 
 ```text
-The values in the delta columns matter. Use xron_decompress on the XRON text before you quote any of them.
+Use xron_compress with file_path "exports/report.json" and level "2", then answer from the result. I need exact values.
 ```
+
+Level 2 avoids delta columns (values stored as a change from the row above). `xron_decompress` gives exact values too, but it puts the full JSON in the chat, so you lose the saving.
 
 ## Wrap mode
 
@@ -46,6 +48,8 @@ npx -y xron-format@latest --wrap <command> [args...]
 ```
 
 XRON starts the command, passes messages both ways, and rewrites only the text in `tools/call` replies. Options for XRON, such as `--min-size`, go before `--wrap`. Everything after `--wrap` belongs to the other server.
+
+In your app's config, replace the server's existing entry with the wrapped one. If you keep both, the agent can still call the uncompressed one.
 
 ### What it changes
 

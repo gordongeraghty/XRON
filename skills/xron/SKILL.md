@@ -42,7 +42,7 @@ It makes a table only when the **top-level value** is an array of two or more ob
 | `-` | `null` |
 | `@C` | Checksum |
 
-For exact values in a delta column, call `xron_decompress`. Do not add them up yourself.
+When exact values matter, compress with level `"2"`, which has no delta columns. Do not add deltas up yourself. `xron_decompress` also gives exact values, but it puts the full JSON in the conversation.
 
 ## Library
 

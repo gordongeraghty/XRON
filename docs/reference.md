@@ -47,7 +47,7 @@ The two stream functions hold the whole value in memory. They are for convenienc
 
 `analyze` returns `inputTokens` (minified JSON), `outputTokens`, `tokenMode`, `reduction` (percent), `schemas`, `dictEntries`, `deltaColumns` and `breakdown` (`level1Tokens`, `level2Tokens`, `level3Tokens`).
 
-- Counts are exact only if `gpt-tokenizer` or `tiktoken` is installed. Then `tokenMode` is `'exact'`, otherwise `'estimated'`.
+- Counts are exact only if `gpt-tokenizer` or `tiktoken` is installed. Then `tokenMode` is `'exact'`, otherwise `'estimated'`. `'claude'` is counted with an OpenAI tokenizer (`cl100k_base`), so its numbers are estimates even when `tokenMode` says `'exact'`.
 - To measure what `stringify` with `level: 'auto'` returns, call `analyze(data, { level: 'auto', costModel: 'tokens' })`. Without `costModel`, `outputTokens` describes output chosen by character length, which can be a different text.
 - `recommend` uses rough character estimates, and its percentages can be far too high. Use `analyze` for numbers.
 

@@ -1,6 +1,6 @@
 # Upgrading
 
-## From 0.4.1 or earlier
+## From 0.4.1 or earlier, or the GitHub 0.7.0 release
 
 **Versions 0.4.1 and earlier can return wrong data with no error**, at the default level too. It happened with ordinary data, for example:
 
@@ -17,6 +17,8 @@ The `v0.7.0` release on GitHub has most of these faults too. It was never publis
    ```bash
    npm ls xron-format
    ```
+
+   If you only use XRON in an MCP app, look at the version in the app's config instead. `@latest` needs no change. Replace an older number, restart the app, and go to step 3.
 
 2. Install the current one. A range such as `^0.4.1` does not pick up 0.7.1, so name it:
 

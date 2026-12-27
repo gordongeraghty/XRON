@@ -38,7 +38,7 @@ In `v0.4.1`, dictionary (`@D`), delta (`@X`), and substring (`@P`) layers decide
 - Short English words like `"Sales"` and `"Engineering"` cost **1 BPE token**, whereas `"$0"` costs **2 tokens** and `"%0;"` costs **3 tokens**.
 - Small unsigned integers like `245` cost **1 BPE token**, whereas `"+1"` costs **2 tokens**; `51000` costs **2 tokens**, whereas `"+1000"` costs **3 tokens**.
 
-`xron-format@0.5.0` introduced zero-dependency BPE token-cost modelling (`costModel: 'tokens'`, enabled automatically in `level: 'auto'`), reducing net-negative substitutions while keeping `costModel: 'chars'` available for fixed-level byte-optimised calls.
+Version 0.5.0 (not published to npm) introduced zero-dependency BPE token-cost modelling (`costModel: 'tokens'`, enabled automatically in `level: 'auto'`), reducing net-negative substitutions while keeping `costModel: 'chars'` available for fixed-level byte-optimised calls.
 
 500-row employee dataset (`id`, `name`, `email`, `dept`, `salary`, `active`), measured with `v0.5.0`:
 

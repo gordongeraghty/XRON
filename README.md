@@ -27,19 +27,19 @@
 
 **XRON** (Extensible Reduced Object Notation) is a text format that writes JSON tables in less space, so that a language model reads fewer tokens. Code can decode it back to the same JSON data. The npm package `xron-format` holds a library, a command-line tool and an MCP server, with no runtime dependencies. MCP (Model Context Protocol) is the way apps such as Claude Code, Cursor and Codex connect an agent to tools.
 
-> **Upgrading from 0.4.1 or earlier?** Those versions can return wrong data with no error. Read [Upgrading](docs/upgrading.md) before you reuse text they wrote.
+> **Upgrading from 0.4.1 or earlier, or using the `v0.7.0` release from GitHub?** Those versions can return wrong data with no error. Read [Upgrading](docs/upgrading.md) before you reuse text they wrote.
 
 ## Start in 60 seconds
 
-You need Node.js 20 or newer (`node --version`).
+You need Node.js 20 or newer. Open a terminal and run `node --version`. If it fails or shows a lower number, install Node.js from [nodejs.org](https://nodejs.org).
 
-1. **Connect it.** For Claude Code, run the command below. For other apps, use an install button above or the [30-second setup](#30-second-setup).
+1. **Connect it.** For Claude Code, run this in your project folder. For other apps, use an install button above or the [30-second setup](#30-second-setup).
 
    ```bash
-   claude mcp add xron -- npx -y xron-format@latest
+   claude mcp add xron "--" npx -y xron-format@latest
    ```
 
-2. **Check it.** Look for `ok=true | PASS`.
+2. **Check that XRON runs.** Look for `ok=true | PASS`. This does not check your app; step 3 does.
 
    ```bash
    npx -y xron-format@latest doctor
@@ -50,6 +50,8 @@ You need Node.js 20 or newer (`node --version`).
    ```text
    Use the xron_analyze tool with file_path "data.json" and tell me how many tokens XRON saves on it.
    ```
+
+   **Check:** the agent uses `xron_analyze` and gives you token counts. If it has no such tool, see [Troubleshooting](docs/troubleshooting.md).
 
 ## What XRON solves
 
@@ -123,17 +125,19 @@ Every option below uses the same package, `xron-format` v0.7.1.
 
 | MCP app | Add XRON with |
 | :--- | :--- |
-| Claude Code | `claude mcp add xron -- npx -y xron-format@latest` |
-| Codex | `codex mcp add xron -- npx -y xron-format@latest` |
-| Antigravity | `agy mcp add xron -- npx -y xron-format@latest` |
-| OpenCode | `opencode mcp add xron -- npx -y xron-format@latest` |
+| Claude Code | `claude mcp add xron "--" npx -y xron-format@latest` |
+| Codex | `codex mcp add xron "--" npx -y xron-format@latest` |
+| Antigravity | `agy mcp add xron "--" npx -y xron-format@latest` |
+| OpenCode | `opencode mcp add xron "--" npx -y xron-format@latest` |
 | VS Code (Copilot) | The button above, or `MCP: Add Server` in the command palette |
 | Cursor | The button above, or `~/.cursor/mcp.json` |
 | Windsurf (now Devin Desktop) | "Open MCP config file" in Cascade's MCP menu |
 
-The config file for each app is in [Quick start](docs/quick-start.md#step-3-add-xron-to-your-mcp-app). The [config builder](https://gordongeraghty.github.io/XRON/#/mcp-config) writes it for you.
+Keep the quotes around `"--"`: Windows PowerShell can drop the dashes without them. The Claude Code and OpenCode commands add XRON to the current project only; [Quick start](docs/quick-start.md#step-3-add-xron-to-your-mcp-app) shows how to add it to every project.
 
-**Wrap another MCP server** to shrink its JSON replies ([guide](docs/mcp-guide.md#wrap-mode)):
+The config file for each app is also in [Quick start](docs/quick-start.md#step-3-add-xron-to-your-mcp-app). The [config builder](https://gordongeraghty.github.io/XRON/#/mcp-config) writes it for you.
+
+**Wrap another MCP server** to shrink its JSON replies ([guide](docs/mcp-guide.md#wrap-mode)). Replace that server's existing entry with the wrapped one, and do not keep both:
 
 ```json
 {
@@ -176,7 +180,7 @@ npx -y xron-format@latest analyze data.json
 | You want to | Use |
 | :--- | :--- |
 | Shrink what another MCP server returns | `--wrap` |
-| Let the agent read a large JSON file in fewer tokens | `xron_compress` with `file_path` |
+| Let the agent read a large JSON file in fewer tokens, without opening it first | `xron_compress` with `file_path` |
 | Find out whether XRON helps on a file | `xron_analyze` |
 | Get exact JSON back from XRON text | `xron_decompress` |
 | Compress data in your own code before a model call | The library |
@@ -185,7 +189,7 @@ npx -y xron-format@latest analyze data.json
 ## Levels
 
 - `auto` (command line and MCP default) picks a level, or plain JSON, by estimated token count.
-- `2` (library default) writes repeated text once and never writes delta columns.
+- `2` (library default) writes repeated text once and never writes delta columns (values stored as a change from the row above, such as `+86400s`).
 - `1` is the easiest to read, and `3` is the most compact in characters. See [Choosing a level](docs/choosing-a-level.md).
 
 ## What lossless means, and what it does not

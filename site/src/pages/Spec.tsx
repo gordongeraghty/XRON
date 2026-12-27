@@ -78,7 +78,7 @@ export default function Spec() {
           </thead>
           <tbody className="font-mono text-xs">
             <SyntaxRow token="@vN" example="@v3" desc="Version header: specifies the XRON compression level (1, 2, or 3)." />
-            <SyntaxRow token="@C hex" example="@C 8a1f4c2b" desc="CRC32 integrity checksum verified when strictValidation: true is passed." />
+            <SyntaxRow token="@C hex" example="@C 8a1f4c2b" desc="CRC32 checksum, always checked. A mismatch logs a warning, or throws with strictValidation: true." />
             <SyntaxRow token="@S name: f1, f2" example="@S A: id, name" desc="Schema declaration: defines field order and optional type hints." />
             <SyntaxRow token="@D: v1, v2" example="@D: Paid Search" desc="Dictionary header: lists repeated strings referenced by $0, $1 and so on." />
             <SyntaxRow token="@T col: pre{}suf" example="@T 4: 2026-01-0{}" desc="Column template: the text around {} is shared by every cell of that column (counted from 0)." />

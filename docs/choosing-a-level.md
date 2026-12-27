@@ -118,7 +118,7 @@ Level 3 (cells are separated by tabs):
 
 ## How `auto` decides
 
-It encodes at all three levels with a token cost model, estimates the tokens of each result and of plain JSON, and returns the lowest. Below `minCompressSize` it returns JSON without trying. Data that holds a `BigInt` never falls back to JSON, because JSON cannot store it.
+It encodes at all three levels with a token cost model, estimates the tokens of each result and of plain JSON, and returns the lowest. Below the minimum size it returns JSON without trying. The minimum is 0 in the library and the command line, and 150 bytes in `xron_compress` and wrap mode. Data that holds a `BigInt` never falls back to JSON, because JSON cannot store it.
 
 The estimate is built in and can differ from your model's real count. So `auto` can return text that costs more tokens than another choice. `auto` and `analyze` also use different estimates, so `auto` may not pick the smallest number in the `analyze` breakdown.
 
@@ -165,6 +165,8 @@ For long tables at level 3, `deltaAnchorInterval: 10` with `deltaMonotonicIntege
    Delta columns:   1
    Breakdown:       L1=127 L2=129 L3=121
    ```
+
+   "Output tokens" can describe a slightly different text from the one `compress` writes, so it may match no level. Use the script below for the exact count.
 
 3. **Check:** the token lines say `(exact)`. Byte reduction compares with your file as written. Token reduction compares with minified JSON.
 

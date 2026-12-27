@@ -71,7 +71,7 @@ export default function McpConfig() {
       )
     }
     if (host === 'claude-code') {
-      const cli = `claude mcp add ${serverName} -- npx ${mcpArgs.join(' ')}`
+      const cli = `claude mcp add ${serverName} "--" npx ${mcpArgs.join(' ')}`
       const json = JSON.stringify(
         { mcpServers: { [serverName]: { command: 'npx', args: mcpArgs } } },
         null,
@@ -108,7 +108,7 @@ export default function McpConfig() {
           MCP Config Builder
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          Generate a zero-dependency <code className="font-mono text-[#ff6600]">xron-format</code> MCP config for Standalone tools or <code className="font-mono text-[#ff6600]">--wrap</code> proxy mode to stay underneath 8-10 KiB IDE inline limits.
+          Generate a zero-dependency <code className="font-mono text-[#ff6600]">xron-format</code> MCP config for Standalone tools or <code className="font-mono text-[#ff6600]">--wrap</code> proxy mode, to make large JSON replies smaller.
         </p>
       </div>
 

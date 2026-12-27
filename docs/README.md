@@ -10,7 +10,7 @@ XRON writes JSON tables in less space, so that a language model reads fewer toke
 | Shrinking the replies of another MCP server | [MCP guide](mcp-guide.md) | A large reply starts with `[XRON lossless table` |
 | Deciding whether XRON is worth it for your data | [Choosing a level](choosing-a-level.md) | You have a token count for your own data |
 | Calling XRON from code | [Reference](reference.md) and [Integrations](integrations.md) | `parse` with `strictValidation: true` returns your data |
-| Upgrading from 0.4.1 or earlier | [Upgrading](upgrading.md) | `npm ls xron-format` shows 0.7.1 or newer, and stored text is encoded again |
+| Upgrading from 0.4.1 or earlier, or from the `v0.7.0` GitHub release | [Upgrading](upgrading.md) | `npm ls xron-format` shows 0.7.1 or newer, and stored text is encoded again |
 | Fixing a problem | [Troubleshooting](troubleshooting.md) | The check for your symptom passes |
 
 ## How-to guides

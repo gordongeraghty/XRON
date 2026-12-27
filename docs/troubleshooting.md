@@ -5,7 +5,7 @@
 | Symptom | Cause | Fix |
 | :--- | :--- | :--- |
 | XRON barely shrinks my API reply | The records are inside an object, such as `{"rows": [...]}` | Pass the array itself: `XRON.stringify(reply.rows)` ([why](choosing-a-level.md#tables-must-be-the-top-level-value)) |
-| `xron_compress` or `auto` returned plain JSON | The input is under the minimum size, or no level has a lower estimate | This is intended. To force XRON, use level `2` |
+| `xron_compress` or `auto` returned plain JSON | The input is under the minimum size (150 bytes in the MCP server), or no level has a lower estimate | This is intended. To force XRON, use level `2` |
 | `parse` logged `Checksum mismatch` but returned data | Strict validation is off | Pass `{ strictValidation: true }` and get the text again |
 | `Checksum mismatch` or a row-count error is thrown | The text was cut, edited, or its line endings became CRLF | Send the whole text unchanged |
 | A wrapped tool fails with `has an output schema but did not return structured content` | Wrap mode removed `structuredContent` | Do not wrap that server ([details](mcp-guide.md#clients-that-check-output-schemas-reject-compressed-replies)) |
@@ -15,7 +15,8 @@
 | `npx -y xron-format@latest --help` shows only server help | That entry point is the server | `npx -y -p xron-format@latest xron --help` |
 | `analyze` says `estimated` | No tokenizer found | [Install one beside XRON](choosing-a-level.md#measure-your-own-data) |
 | A tool says `file_path escapes the current workspace` or `File not found` | The server was started in another folder | Move the file into that folder, or start your app from the file's folder |
-| Your agent does not list the `xron` tools | The app has not reloaded the config, or Node is too old | Run `doctor`, check `node --version`, restart the app |
+| `unknown option '-y'` or `Unrecognized flag: -y` when adding the server | Windows PowerShell dropped the two dashes | Keep the quotes: `claude mcp add xron "--" npx -y xron-format@latest` |
+| Your agent does not list the `xron` tools | XRON was added to another project, the app has not reloaded the config, or Node is too old | [Add it for every project](quick-start.md#step-3-add-xron-to-your-mcp-app), check `node --version`, restart the app |
 | `require('xron-format/vercel')` fails | The subpaths are ESM only | Use `import` |
 | A value changed or a key is missing after a round trip | Not JSON data, or a reserved key name | See [what does not round-trip](reference.md#what-does-not-round-trip) |
 | Data from 0.4.1 or earlier looks wrong | Faults in those versions | [Upgrading](upgrading.md) |
