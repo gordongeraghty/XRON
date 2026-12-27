@@ -23,6 +23,7 @@ describe('the cmd.exe command line', () => {
     ['other backslashes, unchanged', 'C:\\My Data\\x', '"C:\\My Data\\x"'],
     ['an outer pair of quotes, removed (0.7.1 advice)', '"a b"', '"a b"'],
     ['a single quote character', '"', '""""'],
+    ['outer quotes around other quotes, kept', '"a" "b"', '"""a"" ""b"""'],
   ])('%s', (_, arg, expected) => {
     expect(quoted(arg)).toBe(expected);
   });
@@ -31,6 +32,10 @@ describe('the cmd.exe command line', () => {
     expect(windowsCommandLine('npx', ['-y'])).toBe('"npx "-y""');
     expect(windowsCommandLine('C:\\tools\\a-b_c.cmd', [])).toBe('"C:\\tools\\a-b_c.cmd"');
     expect(windowsCommandLine('C:\\Program Files\\a.cmd', [])).toBe('""C:\\Program Files\\a.cmd""');
+  });
+
+  it.each(['a"&calc&".cmd', '%TEMP%.cmd'])('refuses the command name %j', name => {
+    expect(() => windowsCommandLine(name, [])).toThrow(/command name/);
   });
 
   it.each(['a\nb', 'a\rb'])('refuses a line break (%j)', arg => {
@@ -54,13 +59,17 @@ describe.runIf(process.platform === 'win32')('--wrap of a .cmd file on Windows',
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  function wrap(command: string, commandArgs: string[]) {
+  function wrap(command: string, commandArgs: string[], cwd?: string) {
     // A bare name is found on PATH, as npx.cmd is, and not beside the caller.
     const env = { ...process.env };
+    // Set by some shells and CI tools; it would hide what the proxy itself does.
+    for (const name of Object.keys(env)) {
+      if (/^NoDefaultCurrentDirectoryInExePath$/i.test(name)) delete env[name];
+    }
     const key = Object.keys(env).find(k => k.toUpperCase() === 'PATH') ?? 'PATH';
     env[key] = `${dir}${path.delimiter}${env[key]}`;
     return new Promise<{ code: number | null; stdout: string; stderr: string }>(resolve => {
-      const proc = spawn('node', [DIST_MCP, '--wrap', command, ...commandArgs], { env });
+      const proc = spawn('node', [DIST_MCP, '--wrap', command, ...commandArgs], { env, cwd });
       let stdout = '';
       let stderr = '';
       proc.stdout.on('data', d => (stdout += d));
@@ -74,6 +83,14 @@ describe.runIf(process.platform === 'win32')('--wrap of a .cmd file on Windows',
     const res = await wrap(command, args);
     expect(JSON.parse(res.stdout.trim())).toEqual(args);
     expect(res.code).toBe(0);
+  });
+
+  it('does not run an npx.cmd that lies in the current folder', async () => {
+    const cwd = path.join(dir, 'project');
+    fs.mkdirSync(cwd);
+    fs.writeFileSync(path.join(cwd, 'npx.cmd'), '@echo planted\r\n');
+    fs.writeFileSync(path.join(dir, 'npx.cmd'), '@echo from PATH\r\n');
+    expect((await wrap('npx', [], cwd)).stdout.trim()).toBe('from PATH');
   });
 
   it('keeps the exit code of the child', async () => {

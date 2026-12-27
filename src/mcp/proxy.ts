@@ -3,6 +3,7 @@ import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { isDeepStrictEqual } from 'node:util';
 import { compressToolContentItems, ContentItem } from './tools.js';
+import { holdsInexactNumber } from '../utils/json-numbers.js';
 
 interface JsonRpcMessage {
   jsonrpc?: string;
@@ -76,12 +77,16 @@ export function readNewlineLines(
  * doubled, and "%" written so that no %VAR% is expanded (this needs /e:ON).
  */
 export function windowsCommandLine(command: string, args: string[]): string {
+  // Neither character can be quoted here, and no file name holds a quote.
+  if (/["%]/.test(command)) {
+    throw new Error('cmd.exe cannot run a command name that contains a quote or "%"');
+  }
   const quoted = args.map((arg) => {
     if (/[\r\n]/.test(arg)) {
       throw new Error('cmd.exe cannot pass an argument that contains a line break');
     }
     // The 0.7.1 guide said to add an outer pair of quotes. Drop that pair.
-    const bare = arg.length > 1 && arg.startsWith('"') && arg.endsWith('"') ? arg.slice(1, -1) : arg;
+    const bare = /^"[^"]*"$/.test(arg) ? arg.slice(1, -1) : arg;
     const escaped = bare
       .replace(/(\\*)("|$)/g, (_match, slashes: string, quote: string) => slashes + slashes + (quote ? '""' : ''))
       .replace(/%/g, '%%cd:~,%');
@@ -93,15 +98,23 @@ export function windowsCommandLine(command: string, args: string[]): string {
   return `"${[name, ...quoted].join(' ')}"`;
 }
 
-/** Tool lists without `outputSchema`, in one reply or in a batch of them. */
-function removeOutputSchemas(msg: unknown): void {
+/**
+ * Tool lists without `outputSchema`, in one reply or in a batch of them.
+ * True when one was removed. A tools/call reply, which has `content`, is left.
+ */
+function removeOutputSchemas(msg: unknown): boolean {
+  let removed = false;
   for (const reply of Array.isArray(msg) ? msg : [msg]) {
     const tools: unknown = reply?.result?.tools;
-    if (!Array.isArray(tools)) continue;
+    if (!Array.isArray(tools) || Array.isArray(reply.result.content)) continue;
     for (const tool of tools) {
-      if (tool && typeof tool === 'object') delete tool.outputSchema;
+      if (tool && typeof tool === 'object' && 'outputSchema' in tool) {
+        delete tool.outputSchema;
+        removed = true;
+      }
     }
   }
+  return removed;
 }
 
 /** True when the one compressed text item carries the same data as `structured`. */
@@ -122,10 +135,15 @@ export function startProxyServer(
   upstreamArgs: string[],
   minCompressSize: number,
 ): void {
+  const bareTool = /^(npx|npm|pnpm|yarn|bunx)$/i;
   const needsWinShell =
     process.platform === 'win32' &&
-    (/\.(cmd|bat)$/i.test(upstreamCommand) ||
-      /^(npx|npm|pnpm|yarn|bunx)$/i.test(path.basename(upstreamCommand)));
+    (/\.(cmd|bat)$/i.test(upstreamCommand) || bareTool.test(path.basename(upstreamCommand)));
+  // cmd.exe looks in the current folder first: a project's own npx.cmd must not run.
+  const env =
+    needsWinShell && bareTool.test(upstreamCommand)
+      ? { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' }
+      : process.env;
   let file = upstreamCommand;
   let args = upstreamArgs;
   if (needsWinShell) {
@@ -140,15 +158,11 @@ export function startProxyServer(
   }
   const child = spawn(file, args, {
     stdio: ['pipe', 'pipe', 'inherit'],
-    env: process.env,
+    env,
     windowsVerbatimArguments: needsWinShell,
   });
 
   const pendingMethods = new Map<string | number, string>();
-
-  const writeDownstream = (msg: unknown) => {
-    process.stdout.write(`${JSON.stringify(msg)}\n`);
-  };
 
   const cleanup = (code = 0) => {
     if (!child.killed) {
@@ -173,54 +187,51 @@ export function startProxyServer(
     process.exit(code ?? 0);
   });
 
+  /** Changes one reply from the server in place. False when nothing changed. */
+  const rewrite = (msg: JsonRpcMessage, line: string): boolean => {
+    let changed = removeOutputSchemas(msg);
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return changed;
+    if (msg.id === undefined || msg.id === null || msg.method !== undefined) return changed;
+
+    const method = pendingMethods.get(msg.id);
+    if (method) {
+      pendingMethods.delete(msg.id);
+    }
+
+    const content = msg.result?.content;
+    // Writing the message again would round a number that JavaScript cannot keep.
+    if (method !== 'tools/call' || !Array.isArray(content) || holdsInexactNumber(line)) return changed;
+
+    const result = msg.result!;
+    const compressedContent = compressToolContentItems(
+      content as ContentItem[],
+      minCompressSize,
+      result.isError === true,
+    );
+    if (compressedContent.every((item, i) => item === content[i])) return changed;
+    result.content = compressedContent;
+    // Drop duplicated structuredContent when content was compressed to XRON
+    if (
+      'structuredContent' in result &&
+      textHolds(content as ContentItem[], compressedContent, result.structuredContent)
+    ) {
+      delete result.structuredContent;
+    }
+    return true;
+  };
+
   readNewlineLines(child.stdout, (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
-    let msg: JsonRpcMessage;
+    // An unchanged message, and one that cannot be read or written, goes on as it came.
+    let out = line;
     try {
-      msg = JSON.parse(trimmed) as JsonRpcMessage;
+      const msg = JSON.parse(trimmed) as JsonRpcMessage;
+      if (rewrite(msg, trimmed)) out = JSON.stringify(msg);
     } catch {
-      process.stdout.write(`${line}\n`);
-      return;
+      // Not JSON, or nested too deeply
     }
-
-    removeOutputSchemas(msg);
-
-    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
-      writeDownstream(msg);
-      return;
-    }
-
-    if (msg.id !== undefined && msg.id !== null && msg.method === undefined) {
-      const method = pendingMethods.get(msg.id);
-      if (method) {
-        pendingMethods.delete(msg.id);
-      }
-
-      if (method === 'tools/call' && msg.result && Array.isArray(msg.result.content)) {
-        const isError = msg.result.isError === true;
-        const compressedContent = compressToolContentItems(
-          msg.result.content as ContentItem[],
-          minCompressSize,
-          isError,
-        );
-        const result: Record<string, unknown> = {
-          ...msg.result,
-          content: compressedContent,
-        };
-        // Drop duplicated structuredContent when content was compressed to XRON
-        if (
-          'structuredContent' in result &&
-          textHolds(msg.result.content as ContentItem[], compressedContent, result.structuredContent)
-        ) {
-          delete result.structuredContent;
-        }
-        writeDownstream({ ...msg, result });
-        return;
-      }
-    }
-
-    writeDownstream(msg);
+    process.stdout.write(`${out}\n`);
   });
 
   readNewlineLines(
