@@ -69,53 +69,6 @@ export function encodePositionalRows(
 }
 
 /**
- * Decode positional value rows back into objects using the schema.
- */
-export function decodePositionalRows(
-  rows: string[],
-  schema: SchemaDefinition,
-  allSchemas: Map<string, SchemaDefinition>,
-  dictionary: string[],
-  decodeValue: (raw: string, schemas: Map<string, SchemaDefinition>, dictionary: string[]) => any,
-): any[] {
-  const items: any[] = [];
-
-  for (const row of rows) {
-    const rawValues = splitRow(row);
-    const obj: Record<string, any> = {};
-
-    for (let i = 0; i < schema.fields.length; i++) {
-      const field = schema.fields[i];
-      const raw = i < rawValues.length ? rawValues[i].trim() : '';
-
-      // Check for nested schema reference: SchemaName(val1, val2, ...)
-      const nestedMatch = raw.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
-      if (nestedMatch) {
-        const nestedSchemaName = nestedMatch[1];
-        const nestedSchema = findSchemaByName(allSchemas, nestedSchemaName);
-        if (nestedSchema) {
-          const nestedValues = splitRow(nestedMatch[2]);
-          const nestedObj: Record<string, any> = {};
-          for (let j = 0; j < nestedSchema.fields.length; j++) {
-            const nField = nestedSchema.fields[j];
-            const nRaw = j < nestedValues.length ? nestedValues[j].trim() : '';
-            nestedObj[nField] = decodeValue(nRaw, allSchemas, dictionary);
-          }
-          obj[field] = nestedObj;
-          continue;
-        }
-      }
-
-      obj[field] = decodeValue(raw, allSchemas, dictionary);
-    }
-
-    items.push(obj);
-  }
-
-  return items;
-}
-
-/**
  * Detect whether a row uses tab separators (at the top level, outside quotes/brackets).
  */
 function detectTabSeparator(row: string): boolean {

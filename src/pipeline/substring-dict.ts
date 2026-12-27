@@ -281,6 +281,7 @@ export function applySubstringRefs(
 export function expandSubstringRefs(
   cells: string[][],
   substringDict: SubstringEntry[],
+  charge?: (length: number) => void,
 ): string[][] {
   if (substringDict.length === 0) return cells;
 
@@ -310,7 +311,10 @@ export function expandSubstringRefs(
       // Step 2: Expand %N; references (semicolon-terminated)
       res = res.replace(/%(\d+);/g, (match, indexStr) => {
         const index = parseInt(indexStr, 10);
-        return lookup.get(index) ?? match; // Keep original if not found
+        const value = lookup.get(index);
+        if (value === undefined) return match; // Keep original if not found
+        charge?.(value.length); // before the string grows
+        return value;
       });
 
       // Step 3: Restore sentinel → literal %

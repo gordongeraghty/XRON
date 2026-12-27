@@ -134,6 +134,7 @@ export function applyColumnTemplates(
 export function expandColumnTemplates(
   cells: string[][],
   templates: ColumnTemplate[],
+  charge?: (length: number) => void,
 ): string[][] {
   if (templates.length === 0) return cells;
 
@@ -147,6 +148,8 @@ export function expandColumnTemplates(
     for (let j = 0; j < templates.length; j++) {
       const tmpl = templates[j];
       const variable = newRow[tmpl.columnIndex] ?? '';
+      // At least 1, so that many empty templates still count.
+      charge?.(Math.max(1, tmpl.prefix.length + tmpl.suffix.length));
       newRow[tmpl.columnIndex] = tmpl.prefix + variable + tmpl.suffix;
     }
     result[i] = newRow;

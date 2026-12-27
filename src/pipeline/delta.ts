@@ -480,6 +480,7 @@ export function decodeDeltaRows(
   deltaColumns: Set<number>,
   bigintColumns?: Set<number>,
   temporalColumns?: Set<number>,
+  charge?: (length: number) => void,
 ): string[][] {
   if (rows.length === 0) return rows;
 
@@ -534,6 +535,7 @@ export function decodeDeltaRows(
         currentEpoch = currentEpoch + deltaSec;
         const rebuilt = formatCompactFromEpoch(currentEpoch, dateOnly, fracDigits);
         if (rebuilt === null) continue;
+        charge?.(rebuilt.length);
         result[row][col] = rebuilt;
       }
     } else if (isBigInt) {
@@ -546,6 +548,7 @@ export function decodeDeltaRows(
           // Re-emit with the 'n' marker so the value still identifies itself
           // as a BigInt once it reaches the type decoder.
           result[row][col] = `${currentValue}n`;
+          charge?.(result[row][col].length);
         } else {
           currentValue = toBigInt(raw);
         }
@@ -559,6 +562,7 @@ export function decodeDeltaRows(
           const delta = parseFloat(raw);
           currentValue = currentValue + delta;
           result[row][col] = String(currentValue);
+          charge?.(result[row][col].length);
         } else {
           currentValue = parseFloat(raw);
         }
@@ -572,7 +576,10 @@ export function decodeDeltaRows(
 /**
  * Decode same-as-previous (~) markers back to actual values.
  */
-export function decodeRepeatRows(rows: string[][]): string[][] {
+export function decodeRepeatRows(
+  rows: string[][],
+  charge?: (length: number) => void,
+): string[][] {
   if (rows.length < 2) return rows;
 
   const result: string[][] = new Array(rows.length);
@@ -589,6 +596,7 @@ export function decodeRepeatRows(rows: string[][]): string[][] {
   for (let col = 0; col < (rows[0]?.length ?? 0); col++) {
     for (let row = 1; row < result.length; row++) {
       if (result[row][col] === '~') {
+        charge?.(result[row - 1][col]?.length ?? 0);
         result[row][col] = result[row - 1][col];
       }
     }
