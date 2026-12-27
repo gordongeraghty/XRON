@@ -6,46 +6,35 @@ This document describes the internal architecture of the XRON serialization libr
 
 ## System Overview
 
-XRON transforms JSON-compatible data through a 9-layer compression pipeline during serialization, and reverses the pipeline during deserialization. The architecture is a linear pipeline where each layer's output feeds the next:
+XRON turns JSON-compatible data into text and back. The layers are numbered L1 to L9, but they do not run in number order. This is the order they run in:
 
 ```
-                        STRINGIFY (Serialization)
-  +------------------------------------------------------------------------+
-  |                                                                        |
-  |  JavaScript   L1: Schema    L2: Positional   L3: Dictionary            |
-  |  Value    --> Extraction --> Streaming    --> Encoding                  |
-  |               (schema.ts)   (positional.ts)  (dictionary.ts)           |
-  |                                                                        |
-  |           L4: Type-Aware   L5: Column      L6: Substring              |
-  |           --> Encoding  --> Templates   --> Dictionary                 |
-  |              (type-        (column-        (substring-                 |
-  |               encoding.ts)  template.ts)    dict.ts)                   |
-  |                                                                        |
-  |           L7: Delta +      L8: Separator   L9: Tokenizer    XRON      |
-  |           --> Repeat    --> Reduction   --> Alignment   --> String     |
-  |              (delta.ts)    (tokenizer-     (tokenizer-                 |
-  |                             opt.ts)         opt.ts)                    |
-  +------------------------------------------------------------------------+
+stringify(value, { level: 1 | 2 | 3 })
+  1. Return a bare value (null, boolean, number, string, Date, BigInt) directly
+  2. Throw on circular data or data deeper than maxDepth
+  3. extractSchemas                          (schema.ts)
+  4. buildDictionary, Level 2+               (dictionary.ts)
+  5. Write @v, @S and @D
+  6. If the value is an array of objects with one shape:
+       a. encodePositionalRows: one row per object, with types and $ references
+                                             (positional.ts, type-encoding.ts)
+       b. Level 3: deltas, then ~ repeats; write @X          (delta.ts)
+       c. Level 2+: column templates; write @T               (column-template.ts)
+       d. Level 3: substring dictionary; write @P            (substring-dict.ts)
+       e. Write @N, then the rows (tab at Level 3, comma-space below)
+     If it is an array of equal-length arrays: write @A and the rows
+     Otherwise: write it inline as [a, b], {key: value} or Name(a, b)
+  7. Add @C, the CRC32 of the text, after the @v line
 
-                         PARSE (Deserialization)
-  +------------------------------------------------------------------------+
-  |                                                                        |
-  |  XRON      Headers:          Data Rows:        Reverse L7:            |
-  |  String --> @v, @S, @D,  --> Split by auto- --> Decode ~   --> Decode  |
-  |             @T, @P, @N      detected sep       repeats       deltas   |
-  |             (header.ts)     (positional.ts)    (delta.ts)             |
-  |                                                                        |
-  |           Reverse L6:    Reverse L5:    Reverse L3:    Reverse L4:    |
-  |           --> Expand  --> Expand     --> Resolve    --> Decode      -->|
-  |              %N; refs    @T templates   $N dict refs   types          |
-  |              (substring- (column-       (dictionary.ts) (type-        |
-  |               dict.ts)   template.ts)                   encoding.ts) |
-  |                                                                        |
-  |           Reconstruct     JavaScript                                  |
-  |           --> Objects  --> Value                                       |
-  |              from schema                                              |
-  |              fields                                                   |
-  +------------------------------------------------------------------------+
+parse(text)
+  1. Scan bracket depth; return a bare value directly
+  2. No @v line: read as a quoted string, JSON, plain text or key/value lines
+  3. Read the headers; check @C
+  4. @N table: split each row, then undo the steps in reverse:
+       substrings (@P), templates (@T), repeats (~), deltas (@X),
+       then $ references, types and the ?b, ?d and ?i hints
+     @A array: split, undo repeats, decode the cells
+     Otherwise: read the inline value
 ```
 
 ---
@@ -53,7 +42,7 @@ XRON transforms JSON-compatible data through a 9-layer compression pipeline duri
 ## Module Dependency Graph
 
 ```
-index.ts  (public API: XRON.stringify, XRON.parse, XRON.analyze)
+index.ts  (public API: stringify, parse, analyze, recommend, stringifyStream, parseStream)
   |
   +-- stringify.ts  (serialization orchestrator)
   |     |
@@ -65,12 +54,12 @@ index.ts  (public API: XRON.stringify, XRON.parse, XRON.analyze)
   |     +-- pipeline/substring-dict.ts   L6: Substring dictionary building
   |     +-- pipeline/delta.ts            L7: Delta and repeat encoding
   |     +-- pipeline/tokenizer-opt.ts    L8-L9: Separator reduction + alignment
-  |     +-- format/header.ts          Header formatting (@v, @S, @D, @T, @P, @N)
+  |     +-- format/header.ts          Header formatting (@v, @C, @S, @D, @X, @T, @P, @N, @A)
   |     +-- format/escape.ts          String escaping/quoting
   |
   +-- parse.ts  (deserialization orchestrator)
   |     |
-  |     +-- format/header.ts             Header parsing (@v, @S, @D, @T, @P, @N)
+  |     +-- format/header.ts             Header parsing (@v, @C, @S, @D, @X, @T, @P, @N, @A)
   |     +-- pipeline/type-encoding.ts    Reverse type decoding
   |     +-- pipeline/dictionary.ts       $ref resolution
   |     +-- pipeline/column-template.ts  @T template expansion
@@ -80,14 +69,15 @@ index.ts  (public API: XRON.stringify, XRON.parse, XRON.analyze)
   |
   +-- types.ts  (shared type definitions, defaults)
   |
+  +-- pipeline/adaptive.ts         Data checks behind XRON.recommend()
+  |
   +-- utils/
-        +-- token-counter.ts          Token counting for analyze()
+        +-- token-counter.ts          Token counts and the token cost model
         +-- class-names.ts            Schema name generation (A, B, C, ...)
-        +-- base62.ts                 Base62 encode/decode
-        +-- date-compact.ts           Re-exports from type-encoding
+        +-- crc32.ts                  Checksum for the @C header
 ```
 
-Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orchestrators**. The stringify module calls pipeline layers in forward order (L1 through L9); the parse module calls them in reverse order (L9 through L1). Each pipeline module exports both encoding and decoding functions.
+Key property: `parse.ts` undoes the steps of `stringify.ts` in reverse. The modules for dictionary, types, templates, substrings and deltas export both directions.
 
 ---
 
@@ -99,7 +89,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 **Algorithm:**
 
-1. **DFS shape collection** (`collectShapes`): Traverse the entire data structure depth-first. For each object with 2+ properties, compute a signature (sorted keys joined by comma). Track frequency per signature. Circular references are detected via a `WeakSet` and silently skipped.
+1. **DFS shape collection** (`collectShapes`): Traverse the entire data structure depth-first. For each object with 2+ properties, compute a signature (`JSON.stringify` of the keys, in their original order). Track frequency per signature. `stringify` has already thrown on circular data by this point.
 
 2. **Filtering**: Only shapes with 2+ properties appearing 2+ times qualify as schemas.
 
@@ -109,9 +99,9 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 5. **Nested schema detection** (`resolveNestedSchemas`): Second pass that checks whether any field in a schema consistently contains objects matching another schema. If so, the nesting relationship is recorded in `schema.nestedSchemas` (a Map from field index to nested schema name).
 
-6. **Field type detection** (`detectFieldTypes`): Third pass that collects the JavaScript types of each field across all instances. If a field is uniformly `boolean`, it is marked with `fieldTypes.set(idx, 'boolean')`. This enables lossless round-tripping at Level 2+ where booleans are encoded as `1`/`0`.
+6. **Field type detection** (`detectFieldTypes`): Third pass that collects the JavaScript types of each field across all instances. If every value is a boolean, or a boolean or null, the field is marked `?b`. BigInt fields (`?i`) follow the same rule, and Date fields (`?d`) must hold only dates.
 
-**Complexity:** O(N * K) where N is the number of objects and K is the average number of keys per object. The three passes (shape collection, nested resolution, type detection) are each linear in the data size.
+**Cost:** the first pass is linear in the data. The next two scan the data once per schema, so the cost is about O(S * N * K) for S schemas.
 
 ---
 
@@ -123,14 +113,11 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 1. In `stringify.ts`, `encodeArray` checks whether all array items are objects matching the same schema (via `matchSchema`, which computes the signature and looks it up in the schema map).
 
-2. If uniform, `encodeSchemaArray` is called:
-   - Emits a cardinality guard (`@N{count} {schemaName}`).
-   - Calls `encodePositionalRows`, which iterates over items, extracting each field value in schema field order.
-   - Nested schema fields are encoded inline as `SchemaName(val1, val2, ...)`.
+2. If uniform, and the array is the top-level value, `encodeSchemaArray` calls `encodePositionalRows`, applies the Level 2 and 3 steps, writes `@X`, `@T` and `@P`, then `@N{count} {schemaName}` and the rows. Nested schema fields are written inline as `SchemaName(val1, val2)`.
 
-3. `splitRow` is the inverse: it splits a comma-separated row back into individual cell strings, respecting quoted strings and nested parentheses.
+3. `splitRow` is the inverse: it splits a comma- or tab-separated row into cells, respecting quotes and nested `()`, `[]` and `{}`.
 
-**Key design decision:** Values are separated by `, ` (comma-space), which in BPE tokenizers typically merges into a single token. This is more efficient than comma alone (which does not merge) or tab (which varies by tokenizer).
+**Key design decision:** Levels 1 and 2 separate values with `, ` because it is easier to read. It costs more: `, ` is two tokens in `o200k_base` and a tab is one. Level 3 uses tabs.
 
 ---
 
@@ -146,7 +133,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 3. **Sorting by savings potential**: Candidates are sorted by `frequency * estimateTokenSavings(value)` descending. The savings estimate is `max(0, estimatedTokenCount - refCost)`, where token count is heuristically `ceil(length / 4)` and ref cost is 1 token.
 
-4. **Net-positive inclusion**: Each candidate is included only if `totalSavings > headerCost`, where header cost is the tokens required to list the value once in the `@D` line.
+4. **Net-positive inclusion**: Under `costModel: 'chars'`, an entry is included if `totalSavings >= headerCost`. Under `'tokens'` it must save more estimated tokens than its header entry costs.
 
 5. **Lookup creation** (`createDictLookup`): A `Map<string, string>` mapping each value to its `$index` reference string (e.g., `"Sales"` to `"$0"`).
 
@@ -154,7 +141,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 **During parsing:** `isDictRef` tests for the `$N` pattern; `resolveDictRef` indexes into the parsed dictionary array.
 
-**Constraint:** Maximum 256 dictionary entries (configurable via `maxDictSize`). References `$0` through `$9` are 1 token; `$10` through `$255` are typically 1-2 tokens.
+**Constraint:** 1,024 entries by default (`maxDictSize`), 3,906 at most. References are base-62: one character for the first 62 entries, then two. `$0` costs two `o200k_base` tokens.
 
 ---
 
@@ -164,24 +151,27 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 **Encoding rules:**
 
-| Type | Level 1 | Level 2+ | Level 3 |
-|------|---------|----------|---------|
+| Type | Level 1 | Level 2 | Level 3 |
+|------|---------|---------|---------|
 | `null` | `null` | `-` | `-` |
-| `true` | `true` | `1` | `1` |
-| `false` | `false` | `0` | `0` |
-| Number | Unquoted string | Same | Same |
-| ISO date string | Quoted | Remove separators (`20260401`) | Same as L2 |
-| UUID (lower-case) | Unquoted | Unquoted | `^` + Base62 (~22 chars) |
-| Safe string | Unquoted | Unquoted | Unquoted |
-| Unsafe string | Quoted with `\"` escaping | Same | Same |
+| Boolean in a `?b` field | `true`/`false` | `1`/`0` | `1`/`0` |
+| Boolean elsewhere | `true`/`false` | `true`/`false` | `true`/`false` |
+| Number | As is | As is | As is |
+| BigInt | `42n` | `42n` | `42n` |
+| ISO datetime | As is | `20260401T143000Z` | `20260401T143000Z` |
+| Date-only text | As is | As is | As is |
+| Lower-case UUID | As is | As is | `^` + up to 22 base-62 digits |
+| Other text | Unquoted if safe, else quoted | Same | Same |
 
-**Boolean disambiguation:** At Level 2+, `true`/`false` become `1`/`0`, but the schema header marks boolean fields with `?b` (e.g., `@S A: id, name, active?b`). The parser uses this hint to convert `1`/`0` back to `true`/`false` for those fields.
+A Level 1 table still writes `?b` in the header.
 
-**Date compaction:** ISO dates like `2026-04-01T14:30:00Z` become `20260401T143000Z` -- removing dashes and colons saves 3-5 tokens per date.
+**Boolean disambiguation:** At Level 2+, fields marked `?b` in the schema header write `1`/`0`, and the parser uses the hint to restore them. Everywhere else `true`/`false` is kept.
+
+**Date compaction:** ISO dates like `2026-04-01T14:30:00Z` become `20260401T143000Z`: 13 `o200k_base` tokens become 7. Date-only text such as `2026-04-01` is not changed, because `20260401` would read as a number.
 
 **UUID compression:** lower-case UUIDs are converted from 36-character hex-with-dashes to a `^`-prefixed Base62 string of approximately 22 characters. The `^` prefix disambiguates UUID values from other strings during parsing. UUIDs with capital letters stay plain text, because Base62 cannot carry their case.
 
-**String quoting rules** (`format/escape.ts`): Strings are unquoted by default (saving 2 tokens for the quote pair). Quoting is applied only when the value contains commas, newlines, leading/trailing spaces, starts with a special prefix (`$`, `+`, `*`, `~`, `@`, `-`), looks like a number, or matches a reserved word (`true`, `false`, `null`).
+**String quoting rules** (`format/escape.ts`): Strings are unquoted by default. The full list of cases that need quotes is in [FORMAT_SPEC.md](FORMAT_SPEC.md), Layer 4b.
 
 ---
 
@@ -191,7 +181,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 **Algorithm:**
 
-1. **Prefix/suffix detection** (`detectColumnTemplate`): For each string column in the schema, collect all non-null, non-dictionary-ref values. Compute the longest common prefix and longest common suffix across all values. If the combined length of the shared prefix + suffix exceeds a minimum threshold (and the variable portion is non-empty for at least one value), the column qualifies for template encoding.
+1. **Prefix/suffix detection** (`detectColumnTemplates`, Level 2+): a column is skipped if any cell is empty, null, a `$` reference, a delta or `~`. Otherwise find the prefix and suffix shared by every cell. The column qualifies if they total 4 or more characters, the saving is larger than the header, and removing them cannot change how the row splits.
 
 2. **Template construction**: The template is expressed as `prefix{}suffix`, where `{}` marks the variable portion. For example, if all email values follow `user<N>@example.com`, the template is `user{}@example.com`.
 
@@ -204,7 +194,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 5. **Decoding**: The parser reads `@T` headers and stores them by column index. During row reconstruction, values in templated columns are expanded by inserting the stored value into the `{}` position of the template.
 
-**Savings:** For a 500-row dataset where column 2 contains emails like `user1@example.com` through `user500@example.com`, the `@example.com` suffix (12 chars) is stored once instead of 500 times. Net saving: ~5,988 chars.
+**Savings:** for 500 emails `user1@example.com` to `user500@example.com`, 16 shared characters are removed from each row and the header costs 25, a net saving of 7,975 characters.
 
 ---
 
@@ -214,9 +204,9 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 **Algorithm:**
 
-1. **Substring frequency analysis** (`collectSubstrings`): Scan all string values that were not captured by the full-value dictionary (`@D`) or column templates (`@T`). For each value, extract candidate substrings (minimum length 4 characters). Build a frequency map of substring occurrences across all values.
+1. **Substring analysis** (`buildSubstringDictionary`): after templates, count every fragment of 6 to 50 characters across the cells. Keep those found in 3 or more cells that are safe to remove.
 
-2. **Candidate ranking**: Substrings are ranked by `frequency * length` (total chars saved). Overlapping substrings are resolved greedily — the highest-saving substring wins.
+2. **Ranking**: by total characters saved after the reference is counted. A fragment that contains, or is contained in, a chosen one is skipped. At most 32 are kept.
 
 3. **Net-positive filtering**: Each candidate is included only if the total character savings exceed the cost of listing it in the `@P` header line plus the `%N;` reference overhead per occurrence.
 
@@ -225,7 +215,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
    @P: @example.com, /api/v2/
    ```
 
-5. **Value rewriting**: During encoding, occurrences of dictionary substrings within values are replaced with `%N;` references (e.g., `%0;` for the first entry, `%1;` for the second).
+5. **Value rewriting**: During encoding, the first matching fragment in each cell is replaced with `%N;`. Literal `%` is written `%%`.
 
 6. **Decoding**: The parser reads `@P` headers into an array. During value reconstruction, `%N;` patterns are expanded by replacing each reference with the corresponding substring from the array.
 
@@ -240,9 +230,10 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 **Delta encoding algorithm:**
 
 1. **Column analysis** (`analyzeDeltaColumns`): For each column in the schema, extract all values. A column qualifies for delta encoding if:
-   - All values are finite numbers.
+   - Every value is a finite number, or every value is a BigInt, or every value is an ISO date of one supported shape (FORMAT_SPEC §2.11).
    - The row count meets or exceeds `deltaThreshold` (default 3).
    - Either all deltas are constant (e.g., incrementing IDs), or the average absolute delta is less than 50% of the average absolute value.
+   - For numbers, adding the deltas back gives exactly the original values.
 
 2. **Application** (`applyDeltaEncoding`): For qualifying columns, the first row retains its absolute value. Subsequent rows replace the absolute value with `+N` (positive delta) or `-N` (negative delta).
 
@@ -264,7 +255,7 @@ Key architectural property: `stringify.ts` and `parse.ts` are **symmetric orches
 
 At Level 3, the field separator switches from `, ` (comma-space, 2 characters) to `\t` (tab, 1 character). For a 500-row dataset with 6 fields per row, this saves 2,500 characters (500 rows x 5 separators x 1 char each).
 
-**Parser auto-detection:** The parser inspects the first data row to determine whether the document uses tab or comma-space separators. If the row contains a tab character, tab mode is used; otherwise, comma-space is assumed. This ensures backward compatibility with documents produced by earlier versions.
+**Parser auto-detection:** The parser checks each row for a tab outside quotes and brackets. If there is one, it splits on tabs, otherwise on commas.
 
 **Level gating:** Levels 1 and 2 retain comma-space separators for readability. Only Level 3 activates tab separators, as the priority shifts from human readability to maximum compression.
 
@@ -278,16 +269,16 @@ At Level 3, the field separator switches from `, ` (comma-space, 2 characters) t
 
 Pre-computed `SeparatorConfig` objects for three tokenizer profiles:
 
-| Config | o200k_base | cl100k_base | claude |
-|--------|-----------|-------------|--------|
-| Row separator | `\n` (1 token) | `\n` (1 token) | `\n` (1 token) |
-| Field separator (L1-L2) | `, ` (1 token) | `, ` (1 token) | `, ` (1 token) |
-| Field separator (L3) | `\t` (1 token) | `\t` (1 token) | `\t` (1 token) |
-| Header prefix | `@` (1 token) | `@` (1 token) | `@` (1 token) |
-| Nested open | `(` (1 token) | `(` (1 token) | `(` (1 token) |
-| Nested close | `)` (1 token) | `)` (1 token) | `)` (1 token) |
+| Config | o200k_base | cl100k_base |
+|--------|-----------|-------------|
+| Row separator | `\n` (1 token) | `\n` (1 token) |
+| Field separator (L1-L2) | `, ` (2 tokens) | `, ` (2 tokens) |
+| Field separator (L3) | `\t` (1 token) | `\t` (1 token) |
+| Header prefix | `@` (1 token) | `@` (1 token) |
+| Nested open | `(` (1 token) | `(` (1 token) |
+| Nested close | `)` (1 token) | `)` (1 token) |
 
-The three profiles currently converge on the same configuration because `\n`, `, `, `\t`, `@`, `(`, and `)` are single tokens across all major BPE vocabularies. The architecture supports divergence as tokenizers evolve.
+The three profiles hold the same values, so the option does not change the output. Token counts are from `gpt-tokenizer`. The `claude` profile is counted with `cl100k_base`, so its numbers are estimates.
 
 **Token estimation** (`estimateTokens`): A heuristic tokenizer that walks the string character by character:
 - Newlines: 1 token each.
@@ -296,124 +287,9 @@ The three profiles currently converge on the same configuration because `\n`, `,
 - Numbers: `ceil(length / 3)` tokens.
 - Punctuation: 1 token each.
 
-**Exact counting** (`countTokensExact`): Dynamically imports `tiktoken` (optional peer dependency) and uses the appropriate encoding. Falls back to the heuristic if tiktoken is not installed.
+**Exact counting** (`countTokensWithMode` in `utils/token-counter.ts`): tries `gpt-tokenizer`, then `tiktoken` (both optional), then the estimate. The result says `exact` or `estimated`.
 
 **Extension hook** (`optimizeForTokenizer`): A post-processing function that currently passes through unchanged. Designed as an extension point for future tokenizer-specific optimizations such as Unicode character substitution or whitespace merging.
-
----
-
-## Data Flow: Stringify
-
-```
-stringify(value, options)
-    |
-    v
-  [1] Check primitives (null, boolean, number, string) --> return directly
-    |
-    v
-  [2] Circular reference pre-check (WeakSet DFS)
-    |
-    v
-  [3] extractSchemas(value) --> Map<signature, SchemaDefinition>
-    |   - DFS shape collection
-    |   - Filter: 2+ props, 2+ frequency
-    |   - Sort by frequency, assign names
-    |   - Resolve nested schemas
-    |   - Detect field types
-    |
-    v
-  [4] buildDictionary(value, opts) --> DictionaryEntry[]  (Level 2+ only)
-    |   - Collect string frequencies
-    |   - Filter by length/frequency
-    |   - Sort by savings potential
-    |   - Net-positive inclusion filter
-    |
-    v
-  [5] getSeparatorConfig(tokenizer) --> SeparatorConfig
-    |
-    v
-  [6] Format headers:
-    |   - @v{level}
-    |   - @S {name}: {fields}   (for each schema)
-    |   - @D: {values}          (if dictionary non-empty)
-    |   - @T {col}: {pattern}   (if column templates detected, L3)
-    |   - @P: {substrings}      (if substring dictionary built, L3)
-    |
-    v
-  [7] encodeData(value, schemas, dictLookup, level, ...)
-    |   |
-    |   +-- Array of uniform objects?
-    |   |     |
-    |   |     +-- encodeSchemaArray:
-    |   |           - @N{count} {schema}
-    |   |           - encodePositionalRows (L2)
-    |   |           - Level 3: applyColumnTemplates (L5)
-    |   |                      --> applySubstringDict (L6)
-    |   |                      --> analyzeDeltaColumns --> applyDeltaEncoding
-    |   |                      --> applyRepeatEncoding (L7)
-    |   |
-    |   +-- Mixed array? --> inline [val, val, ...] encoding
-    |   |
-    |   +-- Object matching schema? --> SchemaName(val1, val2, ...)
-    |   |
-    |   +-- Other object? --> {key: val, key: val} inline
-    |
-    v
-  [8] Join lines with rowSep (\n)
-    |
-    v
-  Return XRON string
-```
-
----
-
-## Data Flow: Parse
-
-```
-parse(input)
-    |
-    v
-  [1] Check primitives (null, true, false, number) --> return directly
-    |
-    v
-  [2] Check for @v header --> if missing, parse as primitive/key-value
-    |
-    v
-  [3] parseDocument(input):
-    |
-    +-- Phase 1: Parse headers (line by line)
-    |     - @v{N}  --> set version
-    |     - @S ...  --> build SchemaDefinition, store by signature and name
-    |     - @D ...  --> parse dictionary values into string[]
-    |     - @T ...  --> parse column template (column index + pattern)
-    |     - @P ...  --> parse substring dictionary into string[]
-    |     - @N ...  --> stop header parsing (cardinality is part of data)
-    |
-    +-- Phase 2: parseDataSection(remainingLines, ...)
-          |
-          +-- @N{count} {schema}?
-          |     |
-          |     +-- Collect {count} data rows
-          |     +-- decodeSchemaRows:
-          |           [a] Split rows by auto-detected separator (tab or comma-space)
-          |           [b] decodeRepeatRows: expand ~ markers (reverse L7)
-          |           [c] Detect delta columns (+ prefix in cells)
-          |           [d] decodeDeltaRows: accumulate deltas (reverse L7)
-          |           [e] expandSubstrings: replace %N; refs (reverse L6)
-          |           [f] expandTemplates: apply @T patterns (reverse L5)
-          |           [g] For each row, for each field:
-          |               - Check for nested SchemaName(...)
-          |               - Resolve $N dict references (reverse L3)
-          |               - decodeTypedValue (reverse L4)
-          |               - Apply ?b type hints for boolean fields
-          |               - Assign to object
-          |
-          +-- []? --> empty array
-          +-- [...]? --> parseInlineBracketArray
-          +-- {...}? --> parseInlineBracketObject
-          +-- SchemaName(...)? --> decodeSchemaInstance
-          +-- Otherwise --> parseKeyValueBlock (indentation-based)
-```
 
 ---
 
@@ -428,6 +304,7 @@ The layers must execute in a specific order:
 - **Type encoding before templates** (L4 before L5): Booleans and dates are encoded to their compact forms before template and substring analysis examines the column values.
 - **Column templates before substring dictionary** (L5 before L6): Templates capture whole-column prefix/suffix patterns first. The substring dictionary then operates on remaining values not covered by templates, avoiding double-compression.
 - **Delta before repeat** (L7 internal ordering): Delta encoding changes numeric values to `+N` notation, which should not be confused with repeat markers. Repeat encoding explicitly skips delta columns.
+- **Delta and repeat before templates and substrings:** a column that now holds `+N` or `~` is skipped by the template step.
 - **Separator reduction at Level 3** (L8): Tab separators are applied after all value-level encoding is complete, as they affect the row serialization format.
 - **Tokenizer alignment is pervasive** (L9): Separator selection happens at the start (`getSeparatorConfig`), and the chosen separators are used throughout all formatting. The final join uses the tokenizer-specific row separator.
 
@@ -439,9 +316,9 @@ Every design choice is validated against the lossless round-trip test suite. Key
 - **String quoting rules**: Values that could be misinterpreted (numbers, reserved words, values starting with special prefixes) are always quoted.
 - **Cardinality guards** (`@N`): Explicitly encode array length so the parser knows exactly how many rows to consume.
 
-### 3. Schemas use signature-based matching, not structural hashing
+### 3. Schemas match on the ordered list of keys
 
-Schema identity is defined by the sorted set of property keys (the "signature"). Two objects with the same keys in different orders map to the same schema. This is simpler and more robust than structural hashing, and property insertion order is preserved via the first-seen instance's key order.
+Schema identity is the list of keys in their original order. Two objects with the same keys in a different order get different schemas, because one schema holds one field order and sharing it would reorder the second object.
 
 ### 4. Dictionary inclusion uses net-positive economics
 
@@ -449,55 +326,32 @@ A dictionary entry is only included if its total savings (savings per occurrence
 
 ### 5. Heuristic token estimation as default
 
-Exact token counting requires `tiktoken`, which is a native module with platform-specific binaries. Making it an optional peer dependency keeps the core library lightweight and cross-platform. The built-in heuristic (~4 chars per token for words, ~3 chars per digit cluster) is accurate enough for dictionary inclusion decisions and savings analysis.
+Exact counting needs `gpt-tokenizer` or `tiktoken`. Both are optional peer dependencies, so the package keeps zero runtime dependencies. The built-in estimate is used to choose layers and levels, and can differ from the real count.
 
 ---
 
-## Token Budget Analysis: Why 80% Is Achievable
+## Token Savings: a Measured Example
 
-Consider a canonical dataset: 500 employee records with fields `{id, name, email, department, active, salary}`.
+500 employee records with `id`, `name`, `email`, `department`, `active` and `salary`, counted in `o200k_base`:
 
-**JSON baseline cost breakdown:**
+| Encoding | Tokens | Reduction |
+|----------|-------:|----------:|
+| Minified JSON | 15,002 | baseline |
+| `level: 3` | 7,973 | 46.9% |
+| `level: 'auto'` | 6,556 | 56.3% |
 
-| Component | Per record | x500 records | Tokens |
-|-----------|-----------|-------------|--------|
-| Key tokens (`"id":`, `"name":`, etc.) | ~12 | 6,000 | ~1,500 |
-| Structural tokens (`{`, `}`, `,`, `:`) | ~11 | 5,500 | ~1,375 |
-| Value tokens | ~6 | 3,000 | ~750 |
-| Quote tokens around keys and strings | ~10 | 5,000 | ~500 |
-| Array brackets + commas | -- | -- | ~75 |
-| **Total** | | | **~4,200** |
+Run `node scripts/token-table.mjs` to reproduce it. Setup is in [docs/VERIFICATION.md](docs/VERIFICATION.md), section 8.
 
-**XRON Level 3 cost breakdown:**
-
-| Component | Tokens |
-|-----------|--------|
-| Headers: @v3, @S A:..., @D:..., @N500 A | ~25 |
-| Dictionary: 5 department values listed once | ~10 |
-| Value tokens: 500 rows x ~5 values per row | ~625 |
-| Delta columns (id, salary): `+1`, `+1000` instead of absolute | ~-250 (savings) |
-| Repeat column (dept): `~` instead of full string | ~-125 (savings) |
-| Field separators: 500 rows x 5 commas = 2,500 `, ` | ~500 |
-| Row separators: 500 `\n` | ~100 |
-| **Total** | **~840** |
-
-**Reduction: (4,200 - 840) / 4,200 = 80%**
-
-The savings come from fundamentally different sources: schema extraction eliminates all key overhead (~1,500 tokens), unquoted values eliminate quote overhead (~500 tokens), dictionary encoding reduces repeated strings (~250 tokens), delta encoding reduces sequential numbers (~250 tokens), and compact types reduce booleans and nulls (~125 tokens).
+The reduction depends on the data. Wide tables of repeated values reach about 80% in the recorded tests, and unique text saves much less.
 
 ---
 
 ## Performance Characteristics
 
-**Serialization (`stringify`):**
-- Time complexity: O(N * K) for schema extraction (one DFS pass), O(N * K) for nested schema detection, O(N * K) for field type detection, O(V) for dictionary building where V is total string value count, O(N * K) for positional encoding. Overall: O(N * K), same as `JSON.stringify`.
-- Space complexity: O(S) for schema storage, O(D) for dictionary, O(N * K) for output buffer. Where S = number of unique schemas, D = dictionary size.
-
-**Deserialization (`parse`):**
-- Time complexity: O(L) for header parsing where L is number of header lines, O(N * K) for row splitting and value decoding. Overall: O(N * K), same as `JSON.parse`.
-- Space complexity: O(S + D + N * K) for schemas, dictionary, and reconstructed objects.
-
-**Build output:** The library uses `tsup` to produce ESM, CJS, and declaration files. The minified bundle is small (no runtime dependencies; `tiktoken` is optional).
+- **Fixed level:** time grows with the number of values. Schema checks also scan the data once per schema, so data with many different shapes takes longer.
+- **`level: 'auto'`:** encodes at all three levels and keeps one, so it takes longer than any single level.
+- **Compared with JSON:** `stringify` and `parse` are slower than `JSON.stringify` and `JSON.parse`, which are built into the engine.
+- **Build output:** `tsup` makes the ESM and CommonJS files, and `tsc` makes the type declarations. There are no runtime dependencies.
 
 ---
 
@@ -505,7 +359,7 @@ The savings come from fundamentally different sources: schema extraction elimina
 
 ### Adding a New Compression Layer
 
-To add a new pipeline layer (e.g., "Layer 10: Run-Length Encoding for numeric sequences"):
+To add a new pipeline layer (e.g., run-length encoding):
 
 1. **Create the module:** Add `src/pipeline/your-layer.ts` with:
    - An analysis/detection function (determines if the optimization applies).
@@ -518,7 +372,7 @@ To add a new pipeline layer (e.g., "Layer 10: Run-Length Encoding for numeric se
 
 4. **Level gating:** Gate the layer behind a level check (e.g., `if (level >= 3)`). More aggressive optimizations should require higher levels.
 
-5. **Test:** Add round-trip tests in `tests/integration/roundtrip.test.ts` that exercise the new optimization and verify lossless reconstruction.
+5. **Test:** Add round-trip tests in `tests/format/integration/roundtrip.test.ts`, and add the shape to `tests/format/lossless-property.test.ts`.
 
 ### Adding a New Tokenizer Profile
 
@@ -542,228 +396,62 @@ To add a new pipeline layer (e.g., "Layer 10: Run-Length Encoding for numeric se
 
 ## BPE Tokenizer Alignment Strategy
 
-The core insight behind Layer 6 is that BPE tokenizers have a fixed vocabulary of token patterns learned from training data. Choosing format characters that align with common single-token patterns in these vocabularies minimizes the per-character token cost.
+The core insight behind Layer 9 is that BPE tokenizers have a fixed vocabulary of token patterns learned from training data. Choosing format characters that align with common single-token patterns in these vocabularies minimizes the per-character token cost.
 
 **Analysis of major tokenizers:**
 
-All three supported tokenizers (o200k_base, cl100k_base, Claude) share these properties:
+The `o200k_base` and `cl100k_base` tokenizers share these properties:
 - `\n` is always a single token.
-- `, ` (comma-space) is a single token when it appears between common word patterns.
 - `@` is a single token.
 - `(` and `)` are each single tokens.
 - Bare English words preceded by a space are typically single tokens (` Alice` = 1 token).
 - Unquoted numbers are ~1 token per 1-3 digits.
 
 **What XRON avoids:**
-- JSON quotes (`"`) are each 1 token, and they appear around every key and string value. XRON eliminates most quotes.
+- JSON quotes. XRON leaves most text unquoted.
 - JSON colons (`:`) paired with keys consume tokens. XRON eliminates them via positional encoding.
 - JSON braces (`{`, `}`) around every object. XRON uses one schema definition for all objects of that shape.
 
 **Future optimization:** The `optimizeForTokenizer` post-processing hook is designed for advanced tokenizer-specific optimizations that go beyond separator selection, such as:
 - Substituting multi-byte characters that happen to be single tokens in a specific vocabulary.
 - Merging whitespace patterns to align with BPE merge boundaries.
-- Choosing between equivalent encodings based on actual token costs (e.g., `20260401` vs. `2026/04/01` for dates).
 
 ---
 
-## Layer 0: Adaptive Compression (`pipeline/adaptive.ts`)
+## Automatic Level Selection
 
-When `level: 'auto'`, XRON runs a lightweight analysis pass before serializing. This is "Layer 0" — it decides which layers to activate.
+With `level: 'auto'`, `stringify`:
 
-### Decision Algorithm
+1. Returns raw JSON if it is smaller than `minCompressSize` bytes (default `0`, so this is off).
+2. Encodes the value at Levels 1, 2 and 3 with `costModel: 'tokens'`.
+3. Scores each result, and raw JSON, with the built-in token estimate.
+4. Returns the lowest. On a tie, the shorter text wins, and raw JSON wins if the length is the same too.
 
-```
-assessData(data, options)
-  │
-  ├─ jsonSize < minCompressSize? ──── YES → willCompress = false → stringify returns JSON
-  │
-  ├─ jsonSize < 150 bytes? ────────── YES → Level 1 (headers alone cost more than savings)
-  │
-  ├─ extractSchemas() finds 0 ─────── YES → Level 1 (no repeating object shapes)
-  │   qualifying schemas?
-  │
-  ├─ hasDeltaColumns but ──────────── YES → Level 3 (schema + delta, skip dictionary)
-  │   no beneficial dictionary?
-  │
-  ├─ no dictionary AND ────────────── YES → Level 1 (L2/L3 add nothing)
-  │   no delta columns?
-  │
-  ├─ dictionary but ───────────────── YES → Level 2 (schema + dictionary)
-  │   no delta columns?
-  │
-  └─ dictionary AND ───────────────── YES → Level 3 (full stack)
-      delta columns?
+Data that holds a BigInt never falls back to raw JSON, because JSON cannot store one.
+Real token counts can differ from the estimate, so `auto` can return text that costs more tokens than JSON.
+The level does not depend on payload size alone.
 
-  Finally: is the XRON output ≥ JSON.stringify?
-    YES → return JSON (raw-JSON fallback)
-    NO  → return XRON
-```
+`XRON.recommend()` is separate. It uses the quick checks in `pipeline/adaptive.ts` to suggest a level and give reasons, without encoding. It can suggest a different level from the one `auto` uses.
 
-### Payload Size Categories
+The same data and options always give the same output. `parse` reads both XRON and the raw JSON fallback.
 
-| Category | JSON Size | Auto Behaviour | Why |
-|----------|-----------|----------------|-----|
-| **Tiny** | < 150 B | Returns raw JSON | `@v1` header + schema line exceeds savings |
-| **Small** | 150–500 B | Level 1 | Schema extraction helps; dictionary too few entries |
-| **Medium** | 500 B – 5 KB | Level 2 | Dictionary entries amortize across 10-50 rows |
-| **Large** | 5–50 KB | Level 2 or 3 | Delta encoding activates if sequential columns exist |
-| **Very Large** | > 50 KB | Level 3 | All layers deliver savings; fixed header cost is negligible |
+### What does not round-trip
 
-### Guarantees
-
-1. **Always lossless**: `XRON.parse(XRON.stringify(data, { level: 'auto' }))` gives back the same JSON data.
-2. **Raw-JSON fallback**: After serializing, auto compares against `JSON.stringify` using a built-in token estimate. If no XRON level is lower, it returns the JSON string instead. Real token counts can differ. The parser handles both transparently.
-3. **Deterministic**: Same data with same options always produces the same output.
-4. **Parser compatibility**: The parser accepts both XRON format (starting with `@v`) and raw JSON (starting with `{` or `[`), so auto-mode output always round-trips correctly.
+- Keys named `__proto__`, `constructor` and `prototype` are dropped by `parse`.
+- In a table, a field that is `undefined` comes back as `null`.
 
 ---
 
-## XRON vs TOON vs TRON: Compression Layer Comparison
+## Measured Size by Level
 
-This section explains exactly what each format does and does not do, so the architectural differences are clear.
+The generator in `tests/format/benchmarks/token-count.test.ts`, 100 rows of 6 fields:
 
-### What all three share
+| Encoding | Characters | Reduction | `o200k_base` tokens | Reduction |
+|----------|-----------:|----------:|--------------------:|----------:|
+| Minified JSON | 11,041 | baseline | 3,002 | baseline |
+| Level 1 | 5,725 | 48.1% | 1,935 | 35.5% |
+| Level 2 | 2,685 | 75.7% | 1,843 | 38.6% |
+| Level 3 | 2,151 | 80.5% | 1,652 | 45.0% |
+| `auto` | 2,626 | 76.2% | 1,354 | 54.9% |
 
-All three formats eliminate the biggest source of JSON waste: **repeated property keys**. In a 100-row JSON array, the key `"department"` appears 100 times (plus 100 colons and 200 quotes around each key). TOON, TRON, and XRON all define the key set once and stream values positionally.
-
-```
-JSON overhead per row (5 fields):
-  {"id":1,"name":"Alice","email":"a@b.com","department":"Sales","active":true}
-   ^    ^ ^     ^        ^      ^          ^           ^       ^       ^
-   20 structural tokens (braces, colons, quotes around keys)
-
-After key elimination (all three formats):
-  1, Alice, a@b.com, Sales, true
-  0 structural tokens — just the values
-```
-
-### Where TOON stops
-
-TOON (Terse Object-Oriented Notation) uses indentation to define structure and a header row to declare field names:
-
-```
-[100]:
-  - id, name, email, department, active
-  1, Alice, alice@example.com, Sales, true
-  2, Bob, bob@example.com, Engineering, false
-  ...
-```
-
-TOON eliminates keys and JSON punctuation. It does **not**:
-- Build a dictionary of repeated values (every `Sales` is stored in full)
-- Compact booleans (`true`/`false` stay as-is)
-- Delta-encode sequential numbers (IDs stored verbatim)
-- Compact dates or UUIDs
-- Optimise for specific BPE tokenizers
-
-### Where TRON stops
-
-TRON (Terse Reduced Object Notation) adds class-based schema definitions with short names:
-
-```
-class A: id, name, email, department, active
-A 1, Alice, alice@example.com, Sales, true
-A 2, Bob, bob@example.com, Engineering, false
-...
-```
-
-TRON adds short schema names (`A` instead of `User`) and class-prefix notation. It does **not**:
-- Build a dictionary of repeated values
-- Compact booleans, nulls, or dates
-- Delta-encode sequential numbers
-- Use repeat markers for consecutive identical values
-- Provide cardinality guards (`@N100 A`) for streaming
-- Offer adaptive level selection
-
-### What XRON adds: layer by layer
-
-**Layer 3 — Dictionary Encoding** (not in TOON or TRON):
-
-```
-@D: Sales, Engineering, Marketing
-...
-1, Alice, alice@example.com, $0, 1     ← $0 replaces "Sales" (5 chars → 2 chars)
-2, Bob, bob@example.com, $1, 0         ← $1 replaces "Engineering" (11 chars → 2 chars)
-```
-
-Dictionary entries are only included when `totalSavings >= headerCost`. In a 100-row dataset with 5 department values, this saves ~600 chars.
-
-**Layer 4 — Type-Aware Encoding** (not in TOON or TRON):
-
-| Original | XRON | Saving per occurrence |
-|----------|------|----------------------|
-| `true` | `1` | 3 chars |
-| `false` | `0` | 4 chars |
-| `null` | `-` | 3 chars |
-| `"2026-04-01"` | `20260401` | 4 chars (no quotes, no hyphens) |
-| `550e8400-e29b-...` | `^` + 22-char Base62 | ~14 chars |
-
-Boolean encoding uses `?b` field-type hints in the schema header (`@S A: id, active?b`) to ensure the parser can distinguish `1` (number) from `1` (boolean true) during deserialization.
-
-**Layer 5 — Column Templates** (not in TOON or TRON):
-
-```
-@T 2: user{}@example.com
-...
-1	Alice	1	$0	1       ← email column stores only "1" (variable part)
-+1	Bob	+1	$1	0       ← "2" expands to "user2@example.com"
-```
-
-For a 500-row dataset where all emails follow the same pattern, the shared prefix/suffix (`user` + `@example.com` = 16 chars) is stored once instead of 500 times. Net saving: ~7,984 chars.
-
-**Layer 6 — Substring Dictionary** (not in TOON or TRON):
-
-```
-@P: @example.com, /api/v2/
-...
-user1%0;             ← %0; expands to @example.com
-admin%0;             ← same expansion
-/api/v2/users        ← or use %1; for the /api/v2/ substring
-```
-
-When full-value dictionary and column templates don't apply (values are unique and lack a uniform pattern), the substring dictionary captures repeated fragments.
-
-**Layer 7 — Delta + Repeat Encoding** (not in TOON or TRON):
-
-```
-1, Alice, $0, 1      ← first row: absolute values
-+1, Bob, $1, 0       ← id incremented by 1 ("+1" instead of "2")
-+1, Carol, $0, ~     ← active same as previous row → "~"
-```
-
-For a 500-row dataset with sequential IDs: TOON/TRON store `1, 2, 3, ..., 500` (~1,400 chars). XRON stores `1, +1, +1, ..., +1` (~1,000 chars). Net saving: ~400 chars just from IDs.
-
-**Layer 8 — Separator Reduction** (not in TOON or TRON):
-
-At Level 3, field separators switch from `, ` (2 chars) to `\t` (1 char). For a 500-row dataset with 6 fields, this saves 2,500 characters. The parser auto-detects the separator format.
-
-**Layer 9 — Tokenizer Alignment** (not in TOON or TRON):
-
-XRON selects separators to minimise BPE token count:
-- `\n` (row separator) = 1 token in all tokenizers
-- `\t` (L3 field separator) = 1 token in all tokenizers
-- `@` (header prefix) = 1 token in o200k_base, cl100k_base, claude
-
-TOON and TRON don't consider tokenizer vocabulary when choosing their syntax characters.
-
-### Measured Results: 100-Row Dataset (7 fields)
-
-| Format | Chars | vs JSON | vs TOON/TRON |
-|--------|------:|--------:|-------------:|
-| JSON (minified) | 13,569 | baseline | +88% larger |
-| YAML | 13,467 | -1% | +86% larger |
-| TOON | 7,232 | -47% | baseline |
-| TRON | 7,230 | -47% | baseline |
-| **XRON Level 1** | **7,049** | **-48%** | **-3%** |
-| **XRON Level 2** | **5,367** | **-60%** | **-26%** |
-| **XRON Level 3** | **2,714** | **-80%** | **-62%** |
-
-Additional benchmarks:
-
-| Dataset | Rows | Fields | JSON Chars | XRON L3 Chars | Reduction |
-|---------|-----:|-------:|-----------:|--------------:|----------:|
-| Employees | 100 | 7 | 13,569 | 2,714 | 80% |
-| Employees | 500 | 5 | 52,840 | 12,682 | 76% |
-| IoT sensors | 200 | 6 | 28,150 | 7,882 | 72% |
-
-XRON L1 is comparable to TOON/TRON because they share the key-elimination layer. L2 pulls ahead by 26% via dictionary and type-compaction. L3 now achieves 62% smaller than TOON/TRON via column templates, substring dictionaries, delta encoding, repeat markers, and tab separators — layers that neither TOON nor TRON implement.
+Characters fall much faster than tokens, because a short reference such as `$0` can cost more tokens than the word it replaces. `auto` uses a token cost model, so it writes more characters than Level 3 and fewer tokens.
