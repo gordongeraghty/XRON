@@ -65,10 +65,13 @@ describe('a large last reply', () => {
     const proc = spawn('node', [DIST_MCP, ...args]);
     const closed = new Promise(resolve => proc.on('close', resolve));
     proc.stdin.end(`${JSON.stringify(request)}\n`);
-    // A slow reader: nothing is read until the pipe is full
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    // A slow reader: nothing is read until the pipe is full. The listener comes
+    // first, because Node drops what nobody listens for once the child has ended.
     const chunks: Buffer[] = [];
     proc.stdout.on('data', d => chunks.push(d));
+    proc.stdout.pause();
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    proc.stdout.resume();
     expect(await closed).toBe(0);
     return JSON.parse(Buffer.concat(chunks).toString('utf8')).result.content[0].text as string;
   }
