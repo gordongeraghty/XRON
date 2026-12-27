@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { isDeepStrictEqual } from 'node:util';
 import { compressToolContentItems, ContentItem } from './tools.js';
 
 interface JsonRpcMessage {
@@ -67,6 +68,54 @@ export function readNewlineLines(
   stream.on('close', finish);
 }
 
+/**
+ * The line to give `cmd.exe /e:ON /v:OFF /d /s /c` so that a .cmd or .bat file
+ * receives the arguments as they are. Node's `shell: true` joins them unquoted.
+ * The quoting is the one Rust's standard library uses for batch files:
+ * each argument in quotes, inner quotes and the backslashes before a quote
+ * doubled, and "%" written so that no %VAR% is expanded (this needs /e:ON).
+ */
+export function windowsCommandLine(command: string, args: string[]): string {
+  const quoted = args.map((arg) => {
+    if (/[\r\n]/.test(arg)) {
+      throw new Error('cmd.exe cannot pass an argument that contains a line break');
+    }
+    // The 0.7.1 guide said to add an outer pair of quotes. Drop that pair.
+    const bare = arg.length > 1 && arg.startsWith('"') && arg.endsWith('"') ? arg.slice(1, -1) : arg;
+    const escaped = bare
+      .replace(/(\\*)("|$)/g, (_match, slashes: string, quote: string) => slashes + slashes + (quote ? '""' : ''))
+      .replace(/%/g, '%%cd:~,%');
+    return `"${escaped}"`;
+  });
+  // A quoted bare name breaks %~dp0 inside the batch file (npx.cmd uses it).
+  const name = /^[\w.:\\/-]+$/.test(command) ? command : `"${command}"`;
+  // /s makes cmd.exe remove this outer pair and nothing else.
+  return `"${[name, ...quoted].join(' ')}"`;
+}
+
+/** Tool lists without `outputSchema`, in one reply or in a batch of them. */
+function removeOutputSchemas(msg: unknown): void {
+  for (const reply of Array.isArray(msg) ? msg : [msg]) {
+    const tools: unknown = reply?.result?.tools;
+    if (!Array.isArray(tools)) continue;
+    for (const tool of tools) {
+      if (tool && typeof tool === 'object') delete tool.outputSchema;
+    }
+  }
+}
+
+/** True when the one compressed text item carries the same data as `structured`. */
+function textHolds(original: ContentItem[], compressed: ContentItem[], structured: unknown): boolean {
+  const changed = original.filter((item, i) => compressed[i] !== item);
+  if (changed.length !== 1) return false;
+  // It was compressed, so it is valid JSON.
+  const data: unknown = JSON.parse(changed[0].text!.trim());
+  if (isDeepStrictEqual(data, structured)) return true;
+  if (!structured || typeof structured !== 'object' || Array.isArray(structured)) return false;
+  const values = Object.values(structured);
+  return values.length === 1 && isDeepStrictEqual(data, values[0]);
+}
+
 export function startProxyServer(
   upstreamCommand: string,
   upstreamArgs: string[],
@@ -76,10 +125,22 @@ export function startProxyServer(
     process.platform === 'win32' &&
     (/\.(cmd|bat)$/i.test(upstreamCommand) ||
       /^(npx|npm|pnpm|yarn|bunx)$/i.test(path.basename(upstreamCommand)));
-  const child = spawn(upstreamCommand, upstreamArgs, {
+  let file = upstreamCommand;
+  let args = upstreamArgs;
+  if (needsWinShell) {
+    // Tools such as npx are batch files, which only cmd.exe can run.
+    try {
+      args = ['/e:ON', '/v:OFF', '/d', '/s', '/c', windowsCommandLine(upstreamCommand, upstreamArgs)];
+    } catch (err) {
+      console.error(`xron-mcp upstream spawn error: ${(err as Error).message}`);
+      process.exit(1);
+    }
+    file = process.env.ComSpec || 'cmd.exe';
+  }
+  const child = spawn(file, args, {
     stdio: ['pipe', 'pipe', 'inherit'],
     env: process.env,
-    shell: needsWinShell,
+    windowsVerbatimArguments: needsWinShell,
   });
 
   const pendingMethods = new Map<string | number, string>();
@@ -122,6 +183,8 @@ export function startProxyServer(
       return;
     }
 
+    removeOutputSchemas(msg);
+
     if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
       writeDownstream(msg);
       return;
@@ -145,10 +208,10 @@ export function startProxyServer(
           content: compressedContent,
         };
         // Drop duplicated structuredContent when content was compressed to XRON
-        const didCompress = compressedContent.some(
-          (item, i) => item !== (msg.result!.content as ContentItem[])[i],
-        );
-        if (didCompress && 'structuredContent' in result) {
+        if (
+          'structuredContent' in result &&
+          textHolds(msg.result.content as ContentItem[], compressedContent, result.structuredContent)
+        ) {
           delete result.structuredContent;
         }
         writeDownstream({ ...msg, result });
