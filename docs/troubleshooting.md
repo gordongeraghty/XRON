@@ -1,21 +1,32 @@
 # Troubleshooting
 
-## `xron_compress` or `level: 'auto'` returned raw JSON instead of `@v2`/`@v3`
+## Common problems
 
-This is intentional. When a payload is smaller than `minCompressSize` (default `150` bytes in `xron-mcp`, `0` in `xron-format` unless specified) or the built-in token estimate finds no XRON level lower than JSON, `level: 'auto'` returns `JSON.stringify(value)`.
+| Symptom | Cause | Fix |
+| :--- | :--- | :--- |
+| XRON barely shrinks my API reply | The records are inside an object, such as `{"rows": [...]}` | Pass the array itself: `XRON.stringify(reply.rows)` ([why](choosing-a-level.md#tables-must-be-the-top-level-value)) |
+| `xron_compress` or `auto` returned plain JSON | The input is under the minimum size, or no level has a lower estimate | This is intended. To force XRON, use level `2` |
+| `parse` logged `Checksum mismatch` but returned data | Strict validation is off | Pass `{ strictValidation: true }` and get the text again |
+| `Checksum mismatch` or a row-count error is thrown | The text was cut, edited, or its line endings became CRLF | Send the whole text unchanged |
+| A wrapped tool fails with `has an output schema but did not return structured content` | Wrap mode removed `structuredContent` | Do not wrap that server ([details](mcp-guide.md#clients-that-check-output-schemas-reject-compressed-replies)) |
+| On Windows, a wrapped server gets half an argument | A space or `&` in an argument | Add inner quotes ([details](mcp-guide.md#windows-arguments-with-spaces-or-)) |
+| Node prints `DEP0190` when wrapping `npx` on Windows | The wrapped command goes through the Windows shell | It is a warning. Check argument quoting as above |
+| A command seems to hang | It started the MCP server, which waits for messages. Any word other than `compress`, `decompress`, `analyze` or `doctor` does this | Press Ctrl+C and check the spelling |
+| `npx -y xron-format@latest --help` shows only server help | That entry point is the server | `npx -y -p xron-format@latest xron --help` |
+| `analyze` says `estimated` | No tokenizer found | [Install one beside XRON](choosing-a-level.md#measure-your-own-data) |
+| A tool says `file_path escapes the current workspace` or `File not found` | The server was started in another folder | Move the file into that folder, or start your app from the file's folder |
+| Your agent does not list the `xron` tools | The app has not reloaded the config, or Node is too old | Run `doctor`, check `node --version`, restart the app |
+| `require('xron-format/vercel')` fails | The subpaths are ESM only | Use `import` |
+| A value changed or a key is missing after a round trip | Not JSON data, or a reserved key name | See [what does not round-trip](reference.md#what-does-not-round-trip) |
+| Data from 0.4.1 or earlier looks wrong | Faults in those versions | [Upgrading](upgrading.md) |
 
-## `xron-cli analyze --exact-tokens` warns that `gpt-tokenizer` / `tiktoken` is missing
+## Collecting diagnostics safely
 
-`xron-format` has zero runtime dependencies. Install `gpt-tokenizer` (recommended) or `tiktoken` in your project if you want exact `o200k_base` / `cl100k_base` counts in `XRON.analyze()`; otherwise XRON uses its built-in BPE heuristic and labels the output `(estimated)`.
+```bash
+node --version
+npx -y xron-format@latest --version
+npx -y xron-format@latest doctor
+npm ls xron-format
+```
 
-## `XRON.parse()` throws `Checksum mismatch` or `Cardinality mismatch`
-
-Pass `{ strictValidation: true }` only on complete XRON documents. If an LLM truncated the output or an upstream tool wrapped it in extra prose, `strictValidation: true` catches the corruption immediately rather than returning partial data.
-
-## Windows `--wrap npx ...` spawn issues
-
-Upgrade to `xron-mcp >= 0.3.0`. Earlier versions failed to resolve `.cmd` shims like `npx` on Windows or hijacked `--help` / `-v` flags intended for the wrapped server.
-
-## BigInt values in `level: 'auto'`
-
-`JSON.stringify` throws on `BigInt` values, so `level: 'auto'` detects `BigInt` leaves and never falls back to raw JSON, keeping `XRON.parse(XRON.stringify(x))` strictly lossless.
+When you report a problem, send the output of these commands and a small made-up sample that shows it. Do not send real data, environment variables, or a config file that holds passwords or connection strings. Report a security problem privately, as described in the [security policy](../SECURITY.md).

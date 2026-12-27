@@ -1,48 +1,149 @@
-# MCP Server & `--wrap` Proxy Guide
+# MCP guide
 
-`xron-mcp` (bundled in `xron-format`) has zero third-party runtime dependencies and runs in two `stdio` modes:
+`xron-format` is an MCP server that speaks over `stdio` (standard input and output). It runs in two modes. Setup for each app is in [Quick start](quick-start.md#step-3-add-xron-to-your-mcp-app).
 
-## 1. Standalone Mode (`npx -y xron-format@latest`)
+## When XRON saves tokens
 
-Exposes three read-only annotated tools (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`):
-
-| Tool | Purpose | Key Guardrails |
+| How you use it | Saves tokens? | Why |
 | :--- | :--- | :--- |
-| `xron_compress` | Compresses `json_text` or workspace `file_path` into lossless XRON | Returns raw JSON unchanged if `< min_compress_size` (`150` B default) or if XRON cannot shorten it |
-| `xron_decompress` | Parses XRON back to canonical JSON | Enforces strict `@C` CRC32 checksum and `@N` row-cardinality checks |
-| `xron_analyze` | Reports token savings across Levels 1-3 and host byte limits | Checks VS Code Copilot (`7,800 B`) and Antigravity/Codex (`8,800 B`) inline ceilings |
+| `--wrap` around another server | Yes, for large JSON arrays | The reply is compressed before the model sees it |
+| `xron_compress` with `file_path` | Yes, compared with reading the file | The model reads the XRON and never loads the JSON |
+| Library or command line before the model call | Yes | Your code compresses before anything is sent |
+| `xron_compress` with `json_text`, when the JSON is already in the chat | No | The JSON is already paid for, then sent again, then the XRON is added |
 
-Both `xron_compress` and `xron_analyze` enforce a workspace path airlock (`fs.realpathSync` + `path.relative`) blocking `..` and symlink escapes outside `process.cwd()`.
+In every case, the data must have the right shape. XRON makes a table only when the top-level value is an array of objects. A wrapped server that returns `{"rows": [...]}` saves little. See [tables must be the top-level value](choosing-a-level.md#tables-must-be-the-top-level-value).
 
-## 2. Proxy Wrap Mode (`xron-mcp --wrap <cmd> [args...]`)
+## Standalone mode
 
-Wrap any upstream `stdio` MCP server without modifying its source code:
+Start it with `npx -y xron-format@latest`. It offers three read-only tools:
+
+| Tool | What it does |
+| :--- | :--- |
+| `xron_compress` | Turns `json_text` or a `file_path` into XRON, or returns plain JSON when XRON does not help |
+| `xron_decompress` | Turns XRON back into JSON, with strict checks |
+| `xron_analyze` | Reports sizes and estimated tokens at each level |
+
+`file_path` is limited to the folder the server was started in. See [Privacy](../PRIVACY.md). Parameters are in [Reference](reference.md#mcp-tools).
+
+### Prompts to copy
+
+```text
+Use xron_analyze with file_path "exports/report.json" and tell me whether XRON is worth using on it.
+```
+
+```text
+Use xron_compress with file_path "exports/report.json" and summarise the data from the XRON result.
+```
+
+```text
+The values in the delta columns matter. Use xron_decompress on the XRON text before you quote any of them.
+```
+
+## Wrap mode
+
+```bash
+npx -y xron-format@latest --wrap <command> [args...]
+```
+
+XRON starts the command, passes messages both ways, and rewrites only the text in `tools/call` replies. Options for XRON, such as `--min-size`, go before `--wrap`. Everything after `--wrap` belongs to the other server.
+
+### What it changes
+
+A text item in a reply is compressed only when all of these are true:
+
+- The reply is not marked `isError: true`.
+- The text starts with `{` or `[` and is valid JSON.
+- It is at least 150 bytes (change with `--min-size`).
+- `auto` chooses XRON over plain JSON.
+- The XRON, with its one-line legend, is smaller in bytes than the original.
+
+Then the text becomes a legend line and the XRON. Wrap mode always uses `auto`, which can write delta columns.
+
+If XRON compresses a reply, it also removes the reply's `structuredContent`, which would otherwise repeat the data.
+
+### What it does not do
+
+- It does not change requests, tool lists, errors, images or resources.
+- It does not cut, split or cap a reply. A large reply stays large if it does not compress.
+- No flag switches it off for one tool.
+
+### Clients that check output schemas reject compressed replies
+
+A tool can declare an `outputSchema`. The official MCP TypeScript SDK then requires `structuredContent` in the reply. Because wrap mode removes it, the call fails with:
+
+```text
+MCP error -32600: Tool read_text_file has an output schema but did not return structured content
+```
+
+We saw this with `@modelcontextprotocol/server-filesystem`, whose tools declare output schemas. For such a server, do not wrap it: ask the agent to use `xron_compress` with `file_path` instead. Raising `--min-size` above the reply size also passes replies through.
+
+### The wrapped server's environment
+
+The wrapped server receives the same environment variables as XRON and can use the network itself. Do not put passwords or connection strings in a config file that is committed.
+
+### Windows: arguments with spaces or `&`
+
+When the wrapped command is `npx`, `npm`, `pnpm`, `yarn`, `bunx`, or a `.cmd` or `.bat` file, arguments go through the Windows shell without quoting. A space splits an argument, and `&` cuts it off. Put an extra pair of double quotes inside the argument:
+
+```json
+"args": ["-y", "xron-format@latest", "--wrap", "npx", "-y", "@modelcontextprotocol/server-filesystem", "\"C:/My Data\""]
+```
+
+Or run the server with `node` and the path to its file, which does not use the shell.
+
+### Examples
+
+A demo server, to see that wrapping works:
+
+```json
+{
+  "mcpServers": {
+    "everything-compressed": {
+      "command": "npx",
+      "args": ["-y", "xron-format@latest", "--wrap", "npx", "-y", "@modelcontextprotocol/server-everything"]
+    }
+  }
+}
+```
+
+It is a test server with small replies, so most of them pass through unchanged. Some of its tools show environment variables, so do not leave it connected.
+
+BigQuery, which needs `--project-id` (`--location` is optional):
 
 ```json
 {
   "mcpServers": {
     "bigquery-compressed": {
       "command": "npx",
-      "args": ["-y", "xron-format@latest", "--wrap", "npx", "-y", "@ergut/mcp-bigquery-server"],
-      "env": {
-        "GOOGLE_CLOUD_PROJECT": "your-project-id"
-      }
+      "args": ["-y", "xron-format@latest", "--wrap", "npx", "-y", "@ergut/mcp-bigquery-server", "--project-id", "your-project-id"]
     }
   }
 }
 ```
 
-### Proxy Guards
+To measure wrap mode on a sample reply, clone the repository and run [`scripts/mcp-reply-size.mjs`](https://github.com/gordongeraghty/XRON/blob/master/scripts/mcp-reply-size.mjs).
 
-- **Error pass-through:** Responses with `isError: true` are never modified.
-- **Minimum size guard:** Payloads smaller than `--min-size` (`150` bytes default, or `XRON_MIN_COMPRESS_SIZE`) pass through untouched with no `FORMAT_HINT`.
-- **Raw-JSON fallback:** If `XRON.stringify(..., { level: 'auto' })` falls back to raw JSON, or if `FORMAT_HINT + compressed` is not smaller in UTF-8 bytes than the original JSON, the raw JSON is returned unchanged.
-- **Clean flag separation:** Flags for `xron-mcp` (`--min-size`, `--version`, `--help`) must appear *before* `--wrap`; everything after `--wrap` is passed verbatim to the upstream server.
+## Host size limits
 
-## 3. Self-Test (`doctor`)
+Many hosts save a large tool reply to a file, or cut it. These figures come from each vendor's pages and issue trackers. The Claude Code row was checked on 27 December 2026 and the others on 22 December 2026. We did not test them in each app, and they change.
+
+| Host | Limit on one tool reply |
+| :--- | :--- |
+| Claude Code | 25,000 tokens (`MAX_MCP_OUTPUT_TOKENS`) and 50,000 characters of text; over that it is saved to a file |
+| VS Code Copilot | 8,192 bytes up to v1.145, 20,480 bytes from v1.146 |
+| GitHub Copilot CLI | 30 KB (v1.0.9 and later) |
+| OpenAI Codex CLI | 10,000 bytes; the middle is cut |
+| Google Antigravity | 10,240 bytes by default, then saved to a file |
+| `context-mode` add-on (v2.2.23 and later) | Replaces MCP replies above 4,096 bytes |
+
+`xron_analyze` compares its result with 7,800 bytes (VS Code Copilot) and 8,800 bytes (Codex and Antigravity). These are XRON's own cautious targets. Nothing in XRON enforces them.
+
+With `context-mode`, limit its `PostToolUse` matchers to shell, file and fetch tools, so that XRON headers are not separated from their rows.
+
+## Self-test
 
 ```bash
 npx -y xron-format@latest doctor
 ```
 
-Verifies lossless round-trip with `strictValidation: true`, small-payload pass-through (`{"a":1}`), and workspace path-traversal rejection.
+It checks a round trip with strict validation, that a small reply passes through, and that a path outside the folder is refused. It does not check your app's config.
