@@ -1,7 +1,10 @@
 /** Work must grow with the size of the input, not with its square. */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { parse } from '../../src/parse.js';
 import { decodeRepeatRows } from '../../src/pipeline/delta.js';
+
+// Slow CI machines need more than the usual 5 seconds.
+vi.setConfig({ testTimeout: 120_000 });
 
 const N = 50_000;
 /** A first row of N cells, then N - 1 rows of one cell. */

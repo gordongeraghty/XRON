@@ -18,6 +18,7 @@ Update if you use the MCP server or `--wrap`, or if you decode XRON text that co
 - Valid data with many brackets in its text, such as 70 comments holding `:(`, made `parse` throw "Maximum parsing depth exceeded".
 - `--wrap` on Windows: arguments with spaces, `&`, `%`, quotation marks and similar characters now reach `npx`, `npm`, `pnpm`, `yarn`, `bunx`, `.cmd` and `.bat` commands unchanged.
 - `--wrap`: apps that check output schemas refused compressed replies.
+- On macOS and Linux, a large last reply could be cut off when the wrapped server stopped or the app closed the connection.
 - Level 3 and `auto` were slow, and could use gigabytes of memory, on large tables with long text. In one test, 5,000 rows of 100 characters took 0.5 seconds instead of 16. Two long, nearly identical texts, or many different object shapes, were also very slow.
 - Tables of more than about 100,000 rows failed at levels 1 to 3, and came back as plain JSON from `auto`.
 - Text that holds the characters `PCNT` between two null characters could come back as `%` at level 3.

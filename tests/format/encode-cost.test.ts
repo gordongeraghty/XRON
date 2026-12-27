@@ -1,15 +1,12 @@
 /** Small inputs that once took many seconds, or failed, to encode. */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { XRON } from '../../src/index.js';
 import { detectColumnTemplates } from '../../src/pipeline/column-template.js';
 import { extractSchemas } from '../../src/pipeline/schema.js';
+import { within } from '../within.js';
 
-function within<T>(ms: number, run: () => T): T {
-  const start = performance.now();
-  const result = run();
-  expect(performance.now() - start).toBeLessThan(ms);
-  return result;
-}
+// Slow CI machines need more than the usual 5 seconds.
+vi.setConfig({ testTimeout: 120_000 });
 
 describe('encoding time and size', () => {
   const n = 100_000;

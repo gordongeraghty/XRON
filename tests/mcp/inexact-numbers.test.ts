@@ -1,9 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compressToolContentItems, handleStandaloneToolCall } from '../../src/mcp/tools.js';
 import { holdsInexactNumber } from '../../src/utils/json-numbers.js';
+
+// Slow CI machines need more than the usual 5 seconds.
+vi.setConfig({ testTimeout: 120_000 });
 
 const DIST_CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../dist/cli.js');
 

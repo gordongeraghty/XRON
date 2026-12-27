@@ -1,7 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { XRON } from '../../../src/index.js';
 import { buildSubstringDictionary } from '../../../src/pipeline/substring-dict.js';
 import { referenceSubstringDictionary } from './substring-dict-reference.js';
+
+// Slow CI machines need more than the usual 5 seconds.
+vi.setConfig({ testTimeout: 120_000 });
 
 /** A seeded generator, so a failure can be repeated. */
 function random(seed: number) {

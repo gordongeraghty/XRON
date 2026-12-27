@@ -70,6 +70,15 @@ export function readNewlineLines(
 }
 
 /**
+ * Exit when everything written to stdout has gone. On macOS and Linux a pipe is
+ * written later, and process.exit would cut off a large reply.
+ */
+export function exitWhenWritten(code: number): void {
+  process.stdout.once('error', () => process.exit(code)); // nobody is reading
+  process.stdout.write('', () => process.exit(code));
+}
+
+/**
  * The line to give `cmd.exe /e:ON /v:OFF /d /s /c` so that a .cmd or .bat file
  * receives the arguments as they are. Node's `shell: true` joins them unquoted.
  * The quoting is the one Rust's standard library uses for batch files:
@@ -184,7 +193,7 @@ export function startProxyServer(
   });
 
   child.on('close', (code) => {
-    process.exit(code ?? 0);
+    exitWhenWritten(code ?? 0);
   });
 
   /** Changes one reply from the server in place. False when nothing changed. */

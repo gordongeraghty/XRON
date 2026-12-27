@@ -7,7 +7,7 @@ import {
   handleStandaloneToolCall,
   resolveWorkspaceSafePath,
 } from './tools.js';
-import { readNewlineLines, startProxyServer } from './proxy.js';
+import { exitWhenWritten, readNewlineLines, startProxyServer } from './proxy.js';
 
 const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
 
@@ -149,7 +149,7 @@ function startStandaloneServer(): void {
     },
     () => {
       void Promise.allSettled([...inFlight]).then(() => {
-        process.exit(0);
+        exitWhenWritten(0);
       });
     },
   );

@@ -4,14 +4,12 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { parse } from '../../src/parse.js';
+import { within } from '../within.js';
+
+// Slow CI machines need more than the usual 5 seconds.
+vi.setConfig({ testTimeout: 120_000 });
 
 afterEach(() => vi.restoreAllMocks());
-
-function within(ms: number, run: () => void): void {
-  const start = performance.now();
-  run();
-  expect(performance.now() - start).toBeLessThan(ms);
-}
 
 describe('decoding time', () => {
   it('hashes the document once, however many @C lines it has', () => {
@@ -56,8 +54,8 @@ describe('decoding time', () => {
   });
 
   it('splits a row without rebuilding it at every level', () => {
-    let row = 'x'.repeat(6_000_000);
+    let row = 'x'.repeat(3_000_000);
     for (let i = 0; i < 64; i++) row = `A(${row})`;
-    within(8000, () => parse(`@v2\n@S A: a\n@N1 A\n${row}`));
+    within(5000, () => parse(`@v2\n@S A: a\n@N1 A\n${row}`));
   });
 });

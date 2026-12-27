@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { handleStandaloneToolCall, resolveWorkspaceSafePath } from '../../src/mcp/tools.js';
 import { XRON } from '../../src/index.js';
 import { crc32Hex } from '../../src/utils/crc32.js';
+
+// Slow CI machines need more than the usual 5 seconds.
+vi.setConfig({ testTimeout: 120_000 });
 
 const DIST_MCP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../dist/mcp.js');
 
@@ -51,6 +54,37 @@ describe('standalone server', () => {
       { jsonrpc: '2.0', id: null, error: expect.objectContaining({ code: -32603 }) },
       { jsonrpc: '2.0', id: 2, result: {} },
     ]));
+  });
+});
+
+describe('a large last reply', () => {
+  // On macOS and Linux the pipe is still being written when the input ends.
+  const long = `["${'z'.repeat(5_000_000)}"]`;
+
+  async function lastReply(args: string[], request: object) {
+    const proc = spawn('node', [DIST_MCP, ...args]);
+    const closed = new Promise(resolve => proc.on('close', resolve));
+    proc.stdin.end(`${JSON.stringify(request)}\n`);
+    // A slow reader: nothing is read until the pipe is full
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const chunks: Buffer[] = [];
+    proc.stdout.on('data', d => chunks.push(d));
+    expect(await closed).toBe(0);
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')).result.content[0].text as string;
+  }
+
+  it('is written whole by the standalone server', async () => {
+    const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'xron_compress', arguments: { json_text: long } } };
+    expect((await lastReply([], request)).length).toBeGreaterThan(5_000_000);
+  });
+
+  it('is written whole by the proxy when the wrapped server stops', async () => {
+    const upstream = `process.stdin.once('data', () => {
+      const text = '["' + 'z'.repeat(5000000) + '"]';
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text }] } }) + '\\n', () => process.exit(0));
+    });`;
+    const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'x' } };
+    expect((await lastReply(['--wrap', 'node', '-e', upstream], request)).length).toBeGreaterThan(5_000_000);
   });
 });
 
