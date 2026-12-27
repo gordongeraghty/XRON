@@ -2,11 +2,14 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { XRON } from '../../src/index.js';
 import {
   MAX_INPUT_BYTES,
+  compressToolContentItems,
   handleStandaloneToolCall,
   resolveWorkspaceSafePath,
 } from '../../src/mcp/tools.js';
+import { crc32Hex } from '../../src/utils/crc32.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TMP_DIR = path.resolve(__dirname, '../.tmp-mcp-hardening');
@@ -137,5 +140,65 @@ describe('xron-mcp hardening', () => {
       min_compress_size: 0,
     });
     expect(validRes.isError).toBeUndefined();
+  });
+
+  it.runIf(process.platform === 'win32')('refuses other Windows spellings of a sensitive file', () => {
+    fs.writeFileSync(path.join(TMP_DIR, 'service.key'), 'KEYDATA', 'utf8');
+    const spellings = ['.env::$DATA', 'service.key::$DATA', '.env/', '.env\\.'];
+    // The 8.3 short name, on disks that make one.
+    if (fs.existsSync(path.join(TMP_DIR, 'ENV~1'))) spellings.push('ENV~1');
+    for (const spelling of spellings) {
+      expect(() => resolveWorkspaceSafePath(spelling), spelling).toThrow(
+        /Access denied: reading sensitive file/,
+      );
+    }
+  });
+
+  it('does not quote a file that is not JSON in its error', async () => {
+    fs.writeFileSync(path.join(TMP_DIR, 'notes.txt'), 'hunter2-made-up-secret', 'utf8');
+    for (const tool of ['xron_compress', 'xron_analyze']) {
+      const res = await handleStandaloneToolCall(tool, { file_path: 'notes.txt' });
+      expect(res.isError).toBe(true);
+      expect(res.content[0].text).toBe('Error: file_path is not valid JSON');
+    }
+  });
+
+  it('refuses XRON it cannot verify', async () => {
+    const doc = XRON.stringify([{ id: 1, name: 'a' }, { id: 2, name: 'b' }], { level: 2 });
+    const [version, checksum, ...rest] = doc.split('\n');
+    const bad = [
+      [version, ...rest].join('\n'),
+      [version, '@C zzz', ...rest].join('\n'),
+      [version, rest[0], checksum, ...rest.slice(1)].join('\n'),
+      [checksum, version, ...rest].join('\n'),
+      ['@A 1 1', '1'].join('\n'),
+      `[XRON hint]\n${[version, ...rest].join('\n')}`,
+    ];
+    for (const xron_text of bad) {
+      const res = await handleStandaloneToolCall('xron_decompress', { xron_text });
+      expect(res.isError, xron_text).toBe(true);
+    }
+    for (const xron_text of [doc, '[1,2]', '{"a":1}', 'null', '42', 'plain words', '"@quoted"']) {
+      const res = await handleStandaloneToolCall('xron_decompress', { xron_text });
+      expect(res.isError, xron_text).toBeUndefined();
+    }
+  });
+
+  it('limits how far xron_decompress may expand a document', async () => {
+    const value = 'x'.repeat(1_000_000);
+    const body = `@D: ${value}\n@A 1 101\n${Array(101).fill('$0').join(', ')}`;
+    const payload = `@v2\n${body}`;
+    const xron_text = `@v2\n@C ${crc32Hex(payload)}\n${body}`;
+    const res = await handleStandaloneToolCall('xron_decompress', { xron_text });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain('Maximum decoded length exceeded');
+  });
+
+  it('returns an oversized content item unchanged', () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({ identifier: i, name: 'alpha' }));
+    const text = '[' + ' '.repeat(MAX_INPUT_BYTES) + JSON.stringify(rows).slice(1);
+    const items = [{ type: 'text', text }];
+    // Compared as a boolean: a failing toBe would diff 10 MB of text.
+    expect(compressToolContentItems(items)[0] === items[0]).toBe(true);
   });
 });

@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { XRON, XronLevelOrAuto } from '../index.js';
+import { parseWithLimit } from '../parse.js';
+import { parseChecksumHeader } from '../format/header.js';
 
 export const SERVER_NAME = 'xron-format';
 export const SERVER_VERSION = (() => {
@@ -31,6 +33,9 @@ export const HOST_LIMITS = {
 };
 
 export const MAX_INPUT_BYTES = 10 * 1024 * 1024;
+
+/** Characters of decoded text `xron_decompress` allows a document to multiply into. */
+const MAX_DECODED_LENGTH = 100_000_000;
 
 /** Per-tool Claude Code inline cap (chars) advertised via `_meta["anthropic/maxResultSizeChars"]`. */
 export const CLAUDE_MAX_RESULT_SIZE_CHARS = 200000;
@@ -174,8 +179,10 @@ export function resolveWorkspaceSafePath(filePath: string): string {
   if (!fs.existsSync(candidate)) {
     throw new Error(`File not found: ${filePath}`);
   }
-  const targetReal = fs.realpathSync(candidate);
-  const targetRel = path.relative(rootReal, targetReal);
+  // The native call returns the name on disk. Windows opens one file under many
+  // spellings (".env::$DATA", "ENV~1", ".env/"), so the checks run on that name.
+  const targetReal = fs.realpathSync.native(candidate);
+  const targetRel = path.relative(fs.realpathSync.native(rootReal), targetReal);
   if (targetRel === '..' || targetRel.startsWith('..' + path.sep) || path.isAbsolute(targetRel)) {
     throw new Error('Access denied: symlink resolves outside the current workspace');
   }
@@ -207,7 +214,14 @@ function readJsonInput(args: Record<string, unknown>): { raw: string; parsed: un
   } else {
     throw new Error('Provide either json_text or file_path');
   }
-  const parsed = JSON.parse(raw);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    // The parser's message quotes the text, which must not leave a file this way.
+    if (raw !== jsonText) throw new Error('file_path is not valid JSON');
+    throw err;
+  }
   return { raw, parsed };
 }
 
@@ -293,6 +307,7 @@ export function compressToolContentItems(
   if (isError || !Array.isArray(items)) return items;
   return items.map((item) => {
     if (item.type !== 'text' || typeof item.text !== 'string') return item;
+    if (Buffer.byteLength(item.text, 'utf8') > MAX_INPUT_BYTES) return item;
     const trimmed = item.text.trim();
     if (
       Buffer.byteLength(trimmed, 'utf8') < minCompressSize ||
@@ -314,6 +329,23 @@ export function compressToolContentItems(
       return item;
     }
   });
+}
+
+/**
+ * `xron_decompress` promises to verify, so an XRON document must carry its
+ * checksum. The library accepts one without it (FORMAT_SPEC 2.7). Raw JSON and
+ * bare values have none to carry.
+ */
+function assertVerifiable(text: string): void {
+  const trimmed = text.trimStart();
+  if (!trimmed.startsWith('@')) return;
+  const [version, checksum = ''] = trimmed.split('\n', 2);
+  if (!version.startsWith('@v')) {
+    throw new Error('XRON document must start with its @v version line');
+  }
+  if (parseChecksumHeader(checksum.trim()) === null) {
+    throw new Error('XRON document has no @C checksum on its second line, so it cannot be verified');
+  }
 }
 
 export async function handleStandaloneToolCall(
@@ -371,7 +403,8 @@ export async function handleStandaloneToolCall(
         stripped = nlIdx === -1 ? '' : xronText.slice(nlIdx + 1);
       }
       stripped = stripped.replace(/\n\n<!-- xron_meta: [\s\S]*? -->\s*$/, '');
-      const parsed = XRON.parse(stripped, { strictValidation: true });
+      assertVerifiable(stripped);
+      const parsed = parseWithLimit(stripped, { strictValidation: true }, MAX_DECODED_LENGTH);
       const pretty = args.pretty === true;
       return {
         content: [
