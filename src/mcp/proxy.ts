@@ -113,7 +113,8 @@ function textHolds(original: ContentItem[], compressed: ContentItem[], structure
   if (isDeepStrictEqual(data, structured)) return true;
   if (!structured || typeof structured !== 'object' || Array.isArray(structured)) return false;
   const values = Object.values(structured);
-  return values.length === 1 && isDeepStrictEqual(data, values[0]);
+  // server-filesystem repeats the text itself: { content: '<the text>' }
+  return values.length === 1 && (values[0] === changed[0].text || isDeepStrictEqual(data, values[0]));
 }
 
 export function startProxyServer(

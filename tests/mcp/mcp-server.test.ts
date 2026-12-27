@@ -85,6 +85,8 @@ rl.on('line', (line) => {
     const variants = {
       same_data: { content: [text], structuredContent: bigRows },
       same_data_beside_image: { content: [{ type: 'image', data: 'AA==', mimeType: 'image/png' }, text], structuredContent: { rows: bigRows } },
+      same_text: { content: [text], structuredContent: { content: text.text } },
+      other_text: { content: [text], structuredContent: { content: 'a summary' } },
       other_data: { content: [text], structuredContent: { rows: bigRows.slice(1) } },
       extra_key: { content: [text], structuredContent: { rows: bigRows, total: 40 } },
       two_texts: { content: [text, text], structuredContent: { rows: bigRows } },
@@ -252,6 +254,8 @@ rl.on('line', (line) => {
   it.each([
     ['same_data', false],
     ['same_data_beside_image', false],
+    ['same_text', false],
+    ['other_text', true],
     ['other_data', true],
     ['extra_key', true],
     ['two_texts', true],
