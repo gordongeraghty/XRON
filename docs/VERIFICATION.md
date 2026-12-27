@@ -12,6 +12,8 @@ JSON.stringify(XRON.parse(XRON.stringify(data, { level }))) === JSON.stringify(d
 That is one property, so it is tested as one property — not as a collection of
 examples that happen to pass.
 
+Two known exceptions: `parse` drops keys named `__proto__`, `constructor` and `prototype`, and a table field that is `undefined` comes back as `null`.
+
 ---
 
 ## 1. Headline result
@@ -33,7 +35,7 @@ corpus. See §7 — it is the section worth reading.
 
 ---
 
-## 2. The three layers of verification
+## 2. The layers of verification
 
 ### 2.1 Property corpus — `tests/format/lossless-property.test.ts`
 
@@ -95,14 +97,33 @@ unbalanced quotes. Precise attribution changed the entire fix order.
 
 ### 2.3 Packaged-artefact verification
 
-The library is packed with `npm pack`, installed into a clean directory from the
-tarball, and exercised through **both** its ESM and CommonJS entry points —
-because `dist/index.js` passing does not prove `dist/index.cjs` does.
+The packed library was installed into an empty project and round-tripped through both entry points. For 0.7.1 the package was installed from npm into an empty folder, `doctor` passed, and 15 kinds of data that earlier versions got wrong came back right at every level.
 
 ```bash
 npm pack
 # install the tarball into an empty project and round-trip through both entry points
 ```
+
+### 2.4 Silent-change search — `tests/format/silent-change-search.test.ts`
+
+Added for 0.7.1. A seeded generator builds tables, objects and lists from values, column names and
+sequences that are easy to misread. Each case is round-tripped with strict validation under eight
+option sets: Levels 1, 2, 3 and `auto`, the token cost model at Levels 2 and 3, and anchored deltas
+with and without `deltaMonotonicIntegersOnly`. A failure is shrunk to a small input.
+
+`npm test` runs six fixed seeds of 250 cases, which is 12,000 round trips. To search for longer from a random seed:
+
+    XRON_SEARCH_SECONDS=60 npx vitest run tests/format/silent-change-search.test.ts
+
+**0.7.1 fixes.** This work found and fixed more silent changes after the v0.7.0 tag. They include:
+UUIDs with capital letters, line breaks in column names, impossible dates and times, `%` text,
+numbers of very different sizes in one column, rows starting with `@` after a template, keys that
+hold commas, objects under one-letter keys, and columns that mix BigInt and Number. The
+[changelog](../CHANGELOG.md) has the full list. Many of these faults are also in 0.4.1. Text that an
+older version already wrote wrongly cannot be repaired, so encode it again from the source.
+
+The six seeds were chosen because they catch these faults when the fixes are removed. A pass means no
+failure in the cases this generator makes. It is not proof that none remain.
 
 ---
 
@@ -224,7 +245,7 @@ Four pre-existing tests were changed. None was weakened — each asserted data
 corruption *as expected behaviour*, and the spec's losslessness guarantee
 outranks a test that pins a violation.
 
-The clearest example, from `tests/integration/2d-array.test.ts`:
+The clearest example, from `tests/format/integration/2d-array.test.ts` (at `tests/integration/` when this was written):
 
 ```js
 // BEFORE — fed in booleans, asserted numbers came back
@@ -365,7 +386,7 @@ dictionary, delta and substring layers. `level: 'auto'` uses it automatically.
 Fixed levels 1-3 still default to `costModel: 'chars'`, so pass
 `costModel: 'tokens'` to get the same decisions at a fixed level.
 
-Measured on 0.7.0 (2026-12-24) with the 500-row generator in
+Measured on 0.7.0 (2026-12-24), and the same on 0.7.1, with the 500-row generator in
 `tests/format/benchmarks/token-count.test.ts`, counted in `o200k_base`. Run
 `node scripts/token-table.mjs` to reproduce it (setup in §8):
 
@@ -416,6 +437,7 @@ on its own.
 
 The fuzz totals and failure rates in §1 to §6 are historical results, and no
 command above reproduces them. The fuzzers that produced them are not in this
-repository. `npm test` runs two smaller seeded fuzz tests:
-`tests/format/lossless-fuzz.test.ts` (484 round trips across the four levels) and
-`tests/format/lossless-guarantee.test.ts` (500 random payloads at `auto`).
+repository. `npm test` runs three smaller seeded fuzz tests:
+`tests/format/lossless-fuzz.test.ts` (484 round trips across the four levels),
+`tests/format/lossless-guarantee.test.ts` (500 random payloads at `auto`) and
+`tests/format/silent-change-search.test.ts` (1,500 generated cases, 12,000 round trips across eight option sets).
