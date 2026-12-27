@@ -12,7 +12,6 @@
     <a href="package.json"><img src="https://img.shields.io/badge/node-%3E%3D20.0.0-ea580c.svg" alt="Node.js 20 or newer"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ea580c.svg" alt="MIT License"></a>
     <a href="https://gordongeraghty.github.io/XRON/"><img src="https://img.shields.io/badge/playground-interactive%20o200k__base-ea580c.svg" alt="Interactive Playground"></a>
-    <a href="https://glama.ai/mcp/servers/gordongeraghty/XRON"><img src="https://glama.ai/mcp/servers/gordongeraghty/XRON/badges/score.svg" alt="XRON MCP server score on Glama"></a>
   </p>
   <p>
     <strong>Install MCP in:</strong>
@@ -26,69 +25,132 @@
   </p>
 </div>
 
-**XRON (Extensible Reduced Object Notation)** is a zero-dependency lossless JSON token compressor and dual-mode `stdio` MCP server (`xron-mcp`) for **Antigravity, Claude Code, Cursor, VS Code, Windsurf, Codex, and OpenCode**. It strips repeated keys, quotes, braces, repeated multi-token strings, and sequential numeric or timestamp columns while preserving 100% lossless `XRON.parse(XRON.stringify(data))` round-trip identity with CRC32 (`@C`) checksums and `@N` row counts to detect damaged text.
+**XRON** (Extensible Reduced Object Notation) is a text format that writes JSON tables in less space, so that a language model reads fewer tokens. Code can decode it back to the same JSON data. The npm package `xron-format` holds a library, a command-line tool and an MCP server, with no runtime dependencies. MCP (Model Context Protocol) is the way apps such as Claude Code, Cursor and Codex connect an agent to tools.
+
+> **Upgrading from 0.4.1 or earlier, or using the `v0.7.0` release from GitHub?** Those versions can return wrong data with no error. Read [Upgrading](docs/upgrading.md) before you reuse text they wrote.
+
+## Start in 60 seconds
+
+You need Node.js 20 or newer. Open a terminal and run `node --version`. If it fails or shows a lower number, install Node.js from [nodejs.org](https://nodejs.org).
+
+1. **Connect it.** For Claude Code, run this in your project folder. For other apps, use an install button above or the [30-second setup](#30-second-setup).
+
+   ```bash
+   claude mcp add xron "--" npx -y xron-format@latest
+   ```
+
+2. **Check that XRON runs.** Look for `ok=true | PASS`. This does not check your app; step 3 does.
+
+   ```bash
+   npx -y xron-format@latest doctor
+   ```
+
+3. **Restart your app, then paste this into the chat.** Put a JSON file of records in the project first.
+
+   ```text
+   Use the xron_analyze tool with file_path "data.json" and tell me how many tokens XRON saves on it.
+   ```
+
+   **Check:** the agent uses `xron_analyze` and gives you token counts. If it has no such tool, see [Troubleshooting](docs/troubleshooting.md).
 
 ## What XRON solves
 
-Database, BigQuery, Postgres, and Ads MCP tools return pretty JSON packed with repeated keys and boilerplate strings. That burns frontier context windows fast and triggers silent `8-10 KiB` host disk-spills or middle-truncation:
+JSON repeats every key on every row. A database or reporting tool that returns hundreds of rows spends much of the model's context on those repeats. XRON writes the keys once. Many MCP hosts also save or cut tool replies above a size limit ([current limits](docs/mcp-guide.md#host-size-limits)), so a smaller reply is more likely to arrive whole.
 
-- **VS Code Copilot** spills MCP replies above `8,192 B` to a temporary disk file through v1.145. From **v1.146.0+** the cap is `20,480 B` (`largeOutput.maxSizeBytes`, `microsoft/vscode#345700`; `HOST_LIMITS.vscode_copilot_v1146_bytes`). `xron-format` retains the conservative `7,800 B` proxy ceiling (`HOST_LIMITS.vscode_copilot_bytes`). Open bug `microsoft/vscode#352243`: `read_file` silently cuts every line over `2,000` chars with no column paging.
-- **OpenAI Codex CLI** middle-cuts `CallToolResult` above `10,000 B` in memory, with no disk spill (`HOST_LIMITS.antigravity_and_codex_bytes = 8,800 B`).
-- **Google Antigravity** spills replies above `10,240 B` to disk, forcing an extra file-read turn (default; `CapabilitiesConfig(mcp_max_output_bytes=N)` raises it).
-- **GitHub Copilot CLI** (v1.0.9+) spills above `30 KB`. The earlier `10 KiB` middle-cut (`#1732`) is fixed.
-- **Claude Code** caps MCP text at `50,000 chars` and `25,000 tokens` (`MAX_MCP_OUTPUT_TOKENS`). A per-tool `_meta["anthropic/maxResultSizeChars"]` raises the text cap (up to `500,000`). `xron_decompress` advertises `200000` (`CLAUDE_MAX_RESULT_SIZE_CHARS`).
-- **`mksglu/context-mode`** (v2.2.23+) hardcodes `REPLACE_TRIGGER_BYTES = 4096` (`#1326`, not configurable), and its Claude Code `PostToolUse` matchers include `mcp__.*` (`#1449`). It replaces every third-party MCP reply above `4,096 B`. Scope `PostToolUse` matchers to shell/file/fetch tools so `@S`/`@X` headers are not split from delta rows.
+## Will it help my data?
 
-**Dual-tier output targets** (`HOST_LIMITS`): keep replies at or below `9,500 B` (`bare_hosts_safe_bytes`) for bare hosts, `4,000 B` (`context_mode_safe_bytes`) when `context-mode` is active, and wrap lines to under `1,900` chars (`hasLongLineOverLimit()`) so spilled files survive VS Code `read_file`. Limits verified Dec 22, 2026.
+XRON makes a table only when the **top-level value** is an array of two or more objects that have the same two or more keys, in the same order. `{"rows": [...]}` is written inline with every key repeated, so pass the array itself: `XRON.stringify(reply.rows)`.
 
-### Anchored monotonic-integer delta mode (`@X-10m`, `v0.7.0`+ extension)
-For long inline tables, pass `{ level: 3, deltaAnchorInterval: 10, deltaMonotonicIntegersOnly: true }`. This writes a literal anchor row every 10 records. Numeric columns are delta-encoded only when every value is an integer or BigInt and the column never changes direction (repeated values are allowed), so volatile floats stay literal (eligible for `~` repeat markers). Date columns are still delta-encoded and get anchors too.
+| Your data | What to expect |
+| :--- | :--- |
+| An array of many records with repeated values | The best case |
+| An array of records with mostly unique text | A smaller saving, mostly from the keys |
+| Records inside another object, such as `{"rows": [...]}` | Little saving. [Pass the array itself](docs/choosing-a-level.md#tables-must-be-the-top-level-value) |
+| Small objects and nested settings | Little or none. `auto` often returns plain JSON |
 
-> **Decode anchored documents with `0.7.0` or later.** Older versions can return wrong dates for anchored date columns without an error. See [FORMAT_SPEC.md, section 2.8.1](FORMAT_SPEC.md#281-anchored-deltas-x-10m-opt-in-v070).
-
-> **Opt-in only.** Monotonic-integer deltas are verified on BPE token count (`o200k_base`). No published study we know of tests anchored deltas for LLM answer accuracy at 100-1,000 rows. Making `@X-10m` the default is `UNVERIFIED_HYPOTHESIS` until trace-replay shows row-900 lookup non-inferiority within `1 pp` of literal XRON on thinking-on and thinking-off models.
-
-> **Lossless is not the same as easy to read.** Lossless means that code can decode XRON back to the same data. It does not show that a model answers as well from XRON as from JSON. In delta columns (`@X`), most values must be added up from earlier rows. Test with your own model. Level 2 writes no delta columns: `level: 2` in the library, `--level 2` in the CLI, `level: "2"` in `xron_compress`. `--wrap` always uses `auto`, which can.
-
-Wrapping any existing `stdio` MCP server in `xron-mcp --wrap` compresses a `33,542 B` (`11,744` `o200k_base` token) 120-row analytics reply down to `4,791 B` (`3,797` tokens: `-85.7%` bytes, `-67.7%` tokens) so it lands inline in a single turn with zero lost fields.
+One measured case: a 120-row tool reply used 68.5% fewer tokens than pretty JSON, and 51.0% fewer than minified JSON ([method and figures](https://github.com/gordongeraghty/XRON/blob/master/BENCHMARKS.md)). Your data will differ, so [measure it](docs/choosing-a-level.md#measure-your-own-data).
 
 ## Start here
 
 | Your situation | Read this | Done when |
 | :--- | :--- | :--- |
-| Setting up `xron-format` (library, CLI, or MCP) | [Quick start](docs/quick-start.md) | `npx -y xron-format@latest doctor` prints `ok=true \| PASS` |
-| Testing `o200k_base` tokens on your own JSON | [Interactive Playground](https://gordongeraghty.github.io/XRON/) | You see live token savings and lossless round-trip verification |
-| Generating host config for `--wrap` or standalone MCP | [MCP Config Builder](https://gordongeraghty.github.io/XRON/#/mcp-config) | You copy your host JSON/TOML or CLI command |
-| Wrapping BigQuery, Postgres, or Ads MCP servers | [MCP Guide](docs/mcp-guide.md) | `xron-mcp --wrap` keeps tool replies under `8-10 KiB` inline |
-| Checking wire grammar, benchmarks, or fuzz records | [FORMAT_SPEC.md](FORMAT_SPEC.md) · [BENCHMARKS.md](BENCHMARKS.md) · [VERIFICATION.md](docs/VERIFICATION.md) | You have measured token counts and the recorded fuzz results, including the failures |
-| Debugging small-payload fallback or Windows `npx` wrap | [Troubleshooting](docs/troubleshooting.md) | You know why `auto` chose raw JSON or which flag to pass |
-
----
+| First setup in an MCP app | [Quick start](docs/quick-start.md) | `doctor` passes and your agent lists three `xron` tools |
+| Shrinking the replies of another MCP server | [MCP guide](docs/mcp-guide.md) | A large reply starts with `[XRON lossless table` |
+| Using it in your own code | [Reference](docs/reference.md) and [Integrations](docs/integrations.md) | `parse` with `strictValidation: true` returns your data |
+| Upgrading from an older version | [Upgrading](docs/upgrading.md) | `npm ls xron-format` shows 0.7.1 or newer |
+| Something is not working | [Troubleshooting](docs/troubleshooting.md) | The check for your symptom passes |
 
 ## How XRON works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/architecture-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/architecture-light.svg">
-  <img width="100%" alt="How XRON compresses a 33.5 KB JSON MCP reply into 4.79 KB lossless inline XRON under 8-10 KiB IDE limits" src="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/architecture-light.svg">
+  <img width="100%" alt="An MCP server's JSON reply passes through XRON and reaches the agent as a shorter table" src="https://raw.githubusercontent.com/gordongeraghty/XRON/master/docs/assets/architecture-light.svg">
 </picture>
 
----
+*The figures in this picture come from a measurement made with v0.3.0. For current figures, see [BENCHMARKS.md](https://github.com/gordongeraghty/XRON/blob/master/BENCHMARKS.md).*
+
+This JSON:
+
+```json
+[
+  { "id": 1001, "name": "Alice Johnson", "team": "Paid Search", "active": true, "joined": "2026-01-05" },
+  { "id": 1002, "name": "Bob Smith", "team": "Paid Search", "active": true, "joined": "2026-01-06" },
+  { "id": 1003, "name": "Carol Williams", "team": "Paid Social", "active": false, "joined": "2026-01-07" },
+  { "id": 1004, "name": "Dave Brown", "team": "Paid Search", "active": true, "joined": "2026-01-08" },
+  { "id": 1005, "name": "Eve Davis", "team": "Paid Social", "active": true, "joined": "2026-01-09" }
+]
+```
+
+becomes this with `XRON.stringify(data, { level: 'auto' })` (the cells are separated by tabs):
+
+```text
+@v3
+@C 5ed8cf9d
+@S A: id, name, team, active?b, joined
+@X: 4
+@N5 A
+1001	Alice Johnson	Paid Search	1	2026-01-05
+1002	Bob Smith	~	~	+86400s
+1003	Carol Williams	Paid Social	0	+86400s
+1004	Dave Brown	Paid Search	1	+86400s
+1005	Eve Davis	Paid Social	~	+86400s
+```
+
+`@S` names the columns. `@N5` says that five rows follow. `@C` is a checksum. `~` means "same as the row above", and `+86400s` means "one day after the row above". The full syntax is in [FORMAT_SPEC.md](https://github.com/gordongeraghty/XRON/blob/master/FORMAT_SPEC.md).
 
 ## 30-second setup
 
-> **Check the npm version first.** This page describes `xron-format` v0.7.1. A release can reach this repository before it reaches npm, so it may not be there yet when you read this. Run `npm view xron-format version` to check. If that prints an older version, the `npm install` and `npx` commands on this page give you that older version. (`0.4.1` and earlier contain only the library: no CLI, MCP server or subpath exports.) To use the version described here, install from source:
->
-> ```bash
-> git clone https://github.com/gordongeraghty/XRON.git
-> cd XRON && npm ci && npm run build
-> node dist/bin.js doctor       # use "node <path>/XRON/dist/bin.js" in place of "npx -y xron-format@latest"
-> npm install <path>/XRON       # run in your own project, for the library and subpath imports
-> ```
+Every option below uses the same package, `xron-format` v0.7.1.
 
-### 1. Unified Package (`xron-format` v0.7.1, 0 runtime dependencies)
+| MCP app | Add XRON with |
+| :--- | :--- |
+| Claude Code | `claude mcp add xron "--" npx -y xron-format@latest` |
+| Codex | `codex mcp add xron "--" npx -y xron-format@latest` |
+| Antigravity | `agy mcp add xron "--" npx -y xron-format@latest` |
+| OpenCode | `opencode mcp add xron "--" npx -y xron-format@latest` |
+| VS Code (Copilot) | The button above, or `MCP: Add Server` in the command palette |
+| Cursor | The button above, or `~/.cursor/mcp.json` |
+| Windsurf (now Devin Desktop) | "Open MCP config file" in Cascade's MCP menu |
 
-Everything ships in **one** zero-dependency npm package: core library, CLI, dual-mode MCP server, and framework subpath exports:
+Keep the quotes around `"--"`: Windows PowerShell can drop the dashes without them. The Claude Code and OpenCode commands add XRON to the current project only; [Quick start](docs/quick-start.md#step-3-add-xron-to-your-mcp-app) shows how to add it to every project.
+
+The config file for each app is also in [Quick start](docs/quick-start.md#step-3-add-xron-to-your-mcp-app). The [config builder](https://gordongeraghty.github.io/XRON/#/mcp-config) writes it for you.
+
+**Wrap another MCP server** to shrink its JSON replies ([guide](docs/mcp-guide.md#wrap-mode)). Replace that server's existing entry with the wrapped one, and do not keep both:
+
+```json
+{
+  "mcpServers": {
+    "bigquery-compressed": {
+      "command": "npx",
+      "args": ["-y", "xron-format@latest", "--wrap", "npx", "-y", "@ergut/mcp-bigquery-server", "--project-id", "your-project-id"]
+    }
+  }
+}
+```
+
+**Library:**
 
 ```bash
 npm install xron-format
@@ -96,118 +158,96 @@ npm install xron-format
 
 ```typescript
 import { XRON } from 'xron-format';
-import { XRONOutputParser } from 'xron-format/langchain';
-import { XRONDocumentCompressor } from 'xron-format/llamaindex';
-import { xronMiddleware } from 'xron-format/vercel';
 
-// 'auto' returns whichever has the lowest estimated token count: a level, or raw JSON
-const encoded = XRON.stringify(data, { level: 'auto', minCompressSize: 150 });
+const data = [
+  { id: 1, name: 'Alice', team: 'Sales' },
+  { id: 2, name: 'Bob', team: 'Sales' },
+];
+const encoded = XRON.stringify(data, { level: 'auto' });
 const restored = XRON.parse(encoded, { strictValidation: true });
 ```
 
-Sample `@v3` output structure (with `@C` CRC32 checksum and `@X` delta columns):
-
-```text
-@v3
-@C 8a1f4c2b
-@S A: id, name, dept, joined
-@X: 0, 3
-@N3 A
-1001	Alice	Sales	20260101T000000Z
-+1	Bob	~	+86400s
-+1	Carol	Engineering	+86400s
-```
-
-### 2. MCP Server & Proxy (Built into `xron-format`)
+**Command line:**
 
 ```bash
-# 15-second self-test (round-trip, CRC32, small-payload pass-through, path airlock)
-npx -y xron-format@latest doctor
-```
-
-Add `xron-format` to your MCP host config (Standalone Mode):
-
-```json
-{
-  "mcpServers": {
-    "xron": {
-      "command": "npx",
-      "args": ["-y", "xron-format@latest"]
-    }
-  }
-}
-```
-
-Or wrap any upstream `stdio` MCP server (`--wrap` Proxy Mode):
-
-```json
-{
-  "mcpServers": {
-    "bigquery-compressed": {
-      "command": "npx",
-      "args": ["-y", "xron-format@latest", "--wrap", "npx", "-y", "@ergut/mcp-bigquery-server"]
-    }
-  }
-}
-```
-
-| MCP host | Where to add it |
-| :--- | :--- |
-| Antigravity | Add to `mcp_config.json`, or install via [plugin.json](plugin.json). |
-| Claude Code | Run `claude mcp add xron -- npx -y xron-format@latest`, or `/plugin marketplace add gordongeraghty/XRON`. |
-| Cursor / Windsurf | Paste into `~/.cursor/mcp.json` (or `.mcp.json`) or `~/.codeium/windsurf/mcp_config.json`. |
-| VS Code | Use the one-click badge above or add to `.vscode/mcp.json`. |
-| Codex / OpenCode | See [Quick start](docs/quick-start.md) or generate via [MCP Config Builder](https://gordongeraghty.github.io/XRON/#/mcp-config). |
-
-### 3. CLI (Built into `xron-format`)
-
-```bash
-npx -y xron-format@latest compress data.json --level auto --min-size 150 -o data.xron
+npx -y xron-format@latest compress data.json -o data.xron
 npx -y xron-format@latest decompress data.xron -o restored.json
-npx -y xron-format@latest analyze data.json --exact-tokens
+npx -y xron-format@latest analyze data.json
 ```
 
----
+## Which tool to use
 
-## Subpath Exports & Binaries (All in `xron-format` v0.7.1)
+| You want to | Use |
+| :--- | :--- |
+| Shrink what another MCP server returns | `--wrap` |
+| Let the agent read a large JSON file in fewer tokens, without opening it first | `xron_compress` with `file_path` |
+| Find out whether XRON helps on a file | `xron_analyze` |
+| Get exact JSON back from XRON text | `xron_decompress` |
+| Compress data in your own code before a model call | The library |
+| Convert files in a script | The command line |
 
-| Entrypoint | Purpose | Runtime Dependencies |
+## Levels
+
+- `auto` (command line and MCP default) picks a level, or plain JSON, by estimated token count.
+- `2` (library default) writes repeated text once and never writes delta columns (values stored as a change from the row above, such as `+86400s`).
+- `1` is the easiest to read, and `3` is the most compact in characters. See [Choosing a level](docs/choosing-a-level.md).
+
+## What lossless means, and what it does not
+
+Lossless means that **code** can decode XRON back to the same JSON data. It does not mean that a model answers as well from XRON as from JSON, so test with your own model. In delta columns a model has to add values up from earlier rows.
+
+Some values are not JSON data, and a few key names are dropped. Read [what does not round-trip](docs/reference.md#what-does-not-round-trip). Always pass `strictValidation: true` to `parse` if a damaged document should throw rather than warn.
+
+## Safety and privacy
+
+- XRON runs on your computer and makes no network calls. A server you wrap receives the same environment variables as XRON and can use the network itself.
+- `file_path` is limited to the folder the server was started in. See [PRIVACY.md](PRIVACY.md).
+- Do not put passwords or connection strings in a config file that is committed to a repository.
+- `@latest` can pick up a new release the next time your app starts. You can [pin a version](docs/quick-start.md#pinned-or-offline-install).
+
+## FAQ
+
+<details>
+<summary>Does my model need to learn XRON?</summary>
+
+There is nothing to install in the model. A model reads the text as it is, but it may not read it as well as JSON. In `--wrap` mode, a one-line legend goes above each compressed reply. Test with your own questions.
+</details>
+
+<details>
+<summary>Why did I get plain JSON back?</summary>
+
+`auto` returns JSON when no level has a lower estimated token count, or when the input is below the minimum size. See [Troubleshooting](docs/troubleshooting.md).
+</details>
+
+<details>
+<summary>Can I use it without MCP?</summary>
+
+Yes. Use the library or the command line.
+</details>
+
+<details>
+<summary>How do I remove it?</summary>
+
+Delete the `xron` entry from your app's MCP config, or see [Remove XRON](docs/quick-start.md#remove-xron).
+</details>
+
+## The 3-layer context stack
+
+| Layer | Tool | What it handles |
 | :--- | :--- | :--- |
-| `xron-format` | Core encoder/decoder + BPE token-aware `auto` | `0` |
-| `npx -y xron-format@latest` (`xron-mcp` bin) | Dual-mode MCP server (`xron_compress`, `xron_decompress`, `xron_analyze`) & `--wrap` proxy | `0` |
-| `npx -y xron-format@latest compress\|decompress\|analyze` (`xron` bin) | Pipe-friendly CLI | `0` |
-| `xron-format/langchain` | LangChain.js output parser & document compressor | `0` (optional `@langchain/core` peer) |
-| `xron-format/llamaindex` | LlamaIndex.TS output parser & node postprocessor | `0` |
-| `xron-format/vercel` | Vercel AI SDK message/tool compressor | `0` |
+| **1. JSON from data tools** | **XRON** (`xron-format`) | Arrays of records from databases, reporting APIs and retrieval |
+| **2. Shell output, build logs and HTML** | **`rtk` / `fastsh`** | Long terminal output, test logs and scraped pages |
+| **3. Local models and review** | **[Fusion Bridge](https://github.com/gordongeraghty/fusion-bridge)** | Reading many files and reviewing diffs on a local model |
 
-### Deliberate constraints
+## Documentation
 
-- `xron-mcp` has **zero third-party runtime dependencies** (pure Node.js 20+ `stdio` JSON-RPC 2.0) to eliminate transitive HTTP/Express CVEs.
-- `--wrap` skips `isError: true` replies and payloads `< 150 B` without prepending `FORMAT_HINT`, and `xron_compress` / `xron_analyze` restrict `file_path` reads strictly inside `process.cwd()`.
-- In `level: 'auto'`, XRON compares each level with raw JSON using a built-in token estimate and returns the lowest. On small or irregular data the real token count can still be higher than JSON.
+All guides are listed in the [documentation hub](docs/README.md). Also: [format](https://github.com/gordongeraghty/XRON/blob/master/FORMAT_SPEC.md), [benchmarks](https://github.com/gordongeraghty/XRON/blob/master/BENCHMARKS.md), [verification](docs/VERIFICATION.md), [architecture](https://github.com/gordongeraghty/XRON/blob/master/ARCHITECTURE.md), [changelog](CHANGELOG.md), [security](SECURITY.md) and the [playground](https://gordongeraghty.github.io/XRON/).
 
----
+## Listings
 
-## When XRON Helps vs When Raw JSON Wins
-
-| Payload Shape | Expected `o200k_base` Outcome | Recommendation |
-| :--- | :--- | :--- |
-| **Wide categorical tables (100+ rows, repeated strings/enums)** | **65% to 80% token reduction** | Use `level: 'auto'` or `3` |
-| **Standard business/CRM records (500 rows, mixed types)** | **47% to 65% token reduction** | Use `level: 'auto'` (BPE token-aware) |
-| **120-row BigQuery / Ads MCP responses (33 KB pretty JSON)** | **~68% token reduction, -86% bytes** | Wrap upstream server with `xron-mcp --wrap` |
-| **Unique UUIDs / high-entropy flat rows** | **~20% token reduction** | Schema header still removes repeated keys |
-| **Small configs (`< 150 B`) or non-repeating nested trees** | **Little or no gain (raw JSON often wins)** | `level: 'auto'` returns raw `JSON.stringify` when its estimate is lower |
-
----
-
-## The 3-Layer Context-Economy Stack
-
-| Layer | Tool | What It Handles |
-| :--- | :--- | :--- |
-| **1. Structured JSON & Data MCPs** | **`XRON` (`xron-format` / `xron-mcp`)** | Database, BigQuery, Ads, and RAG JSON arrays (`-50%` to `-80%` tokens, 100% lossless) |
-| **2. Shell, Build Logs & HTML** | **`rtk` / `fastsh`** | Verbose terminal stdout, test logs, and scraped HTML |
-| **3. Local GPU Inference & Critique** | **[`Fusion Bridge`](https://github.com/gordongeraghty/fusion-bridge)** | Multi-file packing and cross-family diff critiques on local `llama-server` / Ollama |
+- npm: [`xron-format`](https://www.npmjs.com/package/xron-format)
+- [MCP Registry](https://registry.modelcontextprotocol.io/): `io.github.gordongeraghty/xron`
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).

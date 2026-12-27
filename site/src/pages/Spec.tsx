@@ -3,14 +3,16 @@ export default function Spec() {
     <main className="max-w-4xl mx-auto px-4 py-10">
       <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">XRON Format Specification</h1>
       <p className="text-gray-500 dark:text-gray-400 mb-8 text-sm">
-        Extensible Reduced Object Notation: a lossless serialisation format, CLI, and zero-dependency MCP proxy designed to cut LLM token consumption by up to 80%.
+        Extensible Reduced Object Notation: a lossless serialisation format, CLI, and zero-dependency MCP proxy designed to send JSON records to a language model in fewer tokens.
       </p>
 
       <Section title="Overview">
         <p>
-          XRON achieves up to <strong>80% token reduction</strong> versus JSON by applying a deterministic multi-layer compression pipeline:
-          schema extraction, positional streaming, BPE-aware dictionary encoding, column templates, substring dictionaries, type-aware compaction, delta compression, and CRC32 integrity verification.
-          It is strictly lossless: <code className="text-[#ff6600]">XRON.parse(XRON.stringify(x))</code> reproduces the original value (including <code className="text-[#ff6600]">BigInt</code>; a <code className="text-[#ff6600]">Date</code> comes back as a <code className="text-[#ff6600]">Date</code> or as its ISO string, depending on where it sits).
+          XRON applies a deterministic multi-layer pipeline to JSON:
+          schema extraction, positional rows, dictionary encoding, column templates, substring dictionaries, type compaction, delta encoding and a CRC32 checksum.
+          Tables are made when the top-level value is an array of objects with the same keys in the same order.
+          Code can decode the text back to the same JSON data with <code className="text-[#ff6600]">XRON.parse</code>. Keys named <code className="text-[#ff6600]">__proto__</code>, <code className="text-[#ff6600]">constructor</code> and <code className="text-[#ff6600]">prototype</code> are dropped, and an <code className="text-[#ff6600]">undefined</code> table field comes back as <code className="text-[#ff6600]">null</code>.
+          A <code className="text-[#ff6600]">BigInt</code> is kept, and a <code className="text-[#ff6600]">Date</code> comes back as a <code className="text-[#ff6600]">Date</code> or as its ISO string, depending on where it sits.
         </p>
       </Section>
 
@@ -19,39 +21,48 @@ export default function Spec() {
           <LevelCard
             level={1}
             subtitle="Human-Readable"
-            description="Extracts repeated object shapes into named schemas and uses positional rows instead of key:value pairs. Nested objects are indented. Output remains easily readable."
+            description="Names the columns once and writes one row of values per object, with no other shortcuts."
             example={`@v1
-@C 4f2a9c10
-@S User: id, name, department, active, salary
-@N5 User
-1, Alice Johnson, Sales, true, 50000
-2, Bob Smith, Engineering, false, 51000`}
+@C a0431bc8
+@S Entity: id, name, team, active?b, joined
+@N5 Entity
+1001, Alice Johnson, Paid Search, true, 2026-01-05
+1002, Bob Smith, Paid Search, true, 2026-01-06
+1003, Carol Williams, Paid Social, false, 2026-01-07
+1004, Dave Brown, Paid Search, true, 2026-01-08
+1005, Eve Davis, Paid Social, true, 2026-01-09`}
           />
           <LevelCard
             level={2}
             subtitle="Compact"
-            description="Adds a global dictionary (@D) for repeated multi-token strings, column templates (@T), and compact type encoding. Under level: 'auto', costModel: 'tokens' skips replacing 1-token words like 'Sales' with 2-token '$0' refs."
+            description="Adds a dictionary (@D) for repeated text, column templates (@T), 1/0 for booleans and - for null. The library default."
             example={`@v2
-@C 9b12e4a1
-@S A: id, name, department, email
-@T 3: user*@example.com
-@N3 A
-1, Alice Johnson, Sales, 1
-2, Bob Smith, Engineering, 2
-3, Carol Williams, Sales, 3`}
+@C 922e7103
+@S A: id, name, team, active?b, joined
+@D: Paid Search, Paid Social
+@T 4: 2026-01-0{}
+@N5 A
+1001, Alice Johnson, $0, 1, 5
+1002, Bob Smith, $0, 1, 6
+1003, Carol Williams, $1, 0, 7
+1004, Dave Brown, $0, 1, 8
+1005, Eve Davis, $1, 1, 9`}
           />
           <LevelCard
             level={3}
             subtitle="Maximum"
-            description="Adds signed numeric/temporal delta encoding (@X), substring dictionary (@P), and same-as-previous repeat markers (~). Tab-delimited rows align with o200k_base BPE boundaries."
+            description="Adds numeric and date deltas (@X), a substring dictionary (@P), repeat markers (~) and tab separators."
             example={`@v3
-@C 8a1f4c2b
-@S A: id, name, dept, joined
-@X: 0, 3
-@N3 A
-1001\tAlice\tSales\t20260101T000000Z
-+1\tBob\t~\t+86400s
-+1\tCarol\tEngineering\t+86400s`}
+@C 05261137
+@S A: id, name, team, active?b, joined
+@D: Paid Search, Paid Social
+@X: 0, 4
+@N5 A
+1001\tAlice Johnson\t$0\t1\t2026-01-05
++1\tBob Smith\t~\t~\t+86400s
++1\tCarol Williams\t$1\t0\t+86400s
++1\tDave Brown\t$0\t1\t+86400s
++1\tEve Davis\t$1\t~\t+86400s`}
           />
         </div>
       </Section>
@@ -67,13 +78,13 @@ export default function Spec() {
           </thead>
           <tbody className="font-mono text-xs">
             <SyntaxRow token="@vN" example="@v3" desc="Version header: specifies the XRON compression level (1, 2, or 3)." />
-            <SyntaxRow token="@C hex" example="@C 8a1f4c2b" desc="CRC32 integrity checksum verified when strictValidation: true is passed." />
+            <SyntaxRow token="@C hex" example="@C 8a1f4c2b" desc="CRC32 checksum, always checked. A mismatch logs a warning, or throws with strictValidation: true." />
             <SyntaxRow token="@S name: f1, f2" example="@S A: id, name" desc="Schema declaration: defines field order and optional type hints." />
-            <SyntaxRow token="@D: v1, v2" example="@D: Sales_APAC" desc="Dictionary header: lists repeated strings referenced by $0..$Z." />
-            <SyntaxRow token="@T col: pre*suf" example="@T 3: *@acme.com" desc="Column template: strips shared prefix and suffix across a column." />
-            <SyntaxRow token="@P: s1, s2" example="@P: https://api" desc="Substring dictionary: repeated substrings referenced by %N;." />
-            <SyntaxRow token="@X: c1, c2" example="@X: 0, 3" desc="Delta column indices: marks columns using +N / -N or +Ns deltas." />
-            <SyntaxRow token="@NN schema" example="@N3 A" desc="Cardinality header: signals N rows of the named schema follow." />
+            <SyntaxRow token="@D: v1, v2" example="@D: Paid Search" desc="Dictionary header: lists repeated strings referenced by $0, $1 and so on." />
+            <SyntaxRow token="@T col: pre{}suf" example="@T 4: 2026-01-0{}" desc="Column template: the text around {} is shared by every cell of that column (counted from 0)." />
+            <SyntaxRow token="@P: s1, s2" example="@P: https://example.com/" desc="Substring dictionary: repeated substrings referenced by %N;." />
+            <SyntaxRow token="@X: c1, c2" example="@X: 0, 4" desc="Delta column indices: marks columns using +N / -N or +Ns deltas." />
+            <SyntaxRow token="@NN schema" example="@N5 A" desc="Cardinality header: signals N rows of the named schema follow." />
             <SyntaxRow token="~" example="~" desc="Repeat marker: reuses the previous row's value in the same column." />
           </tbody>
         </table>

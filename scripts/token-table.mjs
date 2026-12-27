@@ -35,3 +35,6 @@ for (const [name, text] of outputs) {
   const saved = ((1 - tokens / baseline) * 100).toFixed(1);
   console.log(`${name.padEnd(32)}${String(tokens).padStart(6)} tokens  ${saved.padStart(5)}% smaller`);
 }
+
+// The same rows as indented JSON, the other common baseline.
+console.log(`${'Pretty JSON, for comparison'.padEnd(32)}${String(encode(JSON.stringify(rows, null, 2)).length).padStart(6)} tokens`);

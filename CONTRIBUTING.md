@@ -4,7 +4,7 @@ Thanks for your interest in contributing to XRON — the lossless serialisation 
 
 ## Prerequisites
 
-- Node.js >= 20.0.0 (CI runs Node 20 and 22)
+- Node.js. The published package supports Node.js 20 or newer, and CI runs Node 20 and 22. The build and test tools ask for Node.js 22.18 or newer, or 24.11 or newer.
 - npm (ships with Node)
 
 ## Local Development Setup
@@ -68,7 +68,7 @@ In PowerShell: `$env:XRON_SEARCH_SECONDS=60; npx vitest run tests/format/silent-
 | `npm run test:watch` | Run tests in watch mode |
 | `npm run lint` | Type-check with TypeScript |
 | `npm run doctor` | Self-test the built MCP server (needs `npm run build`) |
-| `npx vitest run tests/format/benchmarks/token-count.test.ts` | Compare token counts per level |
+| `npx vitest run tests/format/benchmarks/token-count.test.ts` | Compare estimated token counts per level |
 
 ## Project Structure
 
@@ -89,17 +89,18 @@ tests/                     Vitest suite (format, cli, mcp, integrations, contrac
 skills/xron/               Agent skill
 site/                      Playground (Vite + React)
 scripts/token-table.mjs    Reproduces the token table in docs/VERIFICATION.md
+scripts/mcp-reply-size.mjs Measures a tool reply sent through --wrap
 examples/
   openai-node.ts           OpenAI SDK integration example
   anthropic-sdk.ts         Anthropic SDK integration example
   google-gemini.ts         Google Gemini integration example
-  cookbook/                Production integration patterns
+  cookbook/                Short integration samples
 ```
 
 ## Pull Request Process
 
 1. **Fork** the repository and create a feature branch from `master`.
-2. Make your changes and ensure `npm test` passes.
+2. Make your changes. Run `npm run build`, `npm run lint`, `npm test` and `npm run doctor`. CI runs these and the playground build on Linux, Windows and macOS. It does not run on draft PRs.
 3. Write clear commit messages describing *why*, not just *what*.
 4. Open a PR against `master` with a short description and test plan.
 5. Ensure CI checks pass before requesting review.
@@ -108,8 +109,9 @@ examples/
 
 - All changes must pass `npm test` — lossless round-trip tests are the primary correctness guarantee.
 - New compression techniques should be added as new pipeline layers with clear entry/exit contracts.
+- A change to the encoder or parser needs a case in `tests/format/lossless-property.test.ts` and a longer run of the silent-change search.
 - The format must remain human-readable at Level 1.
-- Performance matters: the serialiser should add minimal overhead beyond `JSON.stringify`.
+- Performance matters: compare the time before and after a change to the encoder or parser.
 - Keep PRs focused — one feature or fix per PR where possible.
 
 ### What Makes a Good Contribution
