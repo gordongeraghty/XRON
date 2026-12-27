@@ -21,7 +21,7 @@ export interface SubstringEntry {
 // Past them the output is still lossless, only less compressed.
 const MAX_SEARCH_CHARS = 1_000_000;
 const MAX_SEARCH_STEPS = 4_000_000;
-const MAX_STORED_PIECES = 200_000;
+const MAX_STORED_PIECES = 1_000_000;
 
 /**
  * Build a substring dictionary from a 2D cell array.
@@ -326,9 +326,6 @@ export function expandSubstringRefs(
   }
 
   const result = new Array<string[]>(cells.length);
-  const sentinel = '\x00PCNT\x00';
-  const sentinelRegex = new RegExp(sentinel, 'g');
-
   for (let i = 0; i < cells.length; i++) {
     const row = cells[i];
     const newRow = new Array<string>(row.length);
@@ -339,22 +336,15 @@ export function expandSubstringRefs(
         continue;
       }
 
-      // Step 1: Temporarily replace escaped %% with a sentinel
-      let res = cell.replace(/%%/g, sentinel);
-
-      // Step 2: Expand %N; references (semicolon-terminated)
-      res = res.replace(/%(\d+);/g, (match, indexStr) => {
+      // One pass, left to right: "%%" is a literal "%", "%N;" a reference.
+      newRow[j] = cell.replace(/%%|%(\d+);/g, (match, indexStr) => {
+        if (indexStr === undefined) return '%';
         const index = parseInt(indexStr, 10);
         const value = lookup.get(index);
         if (value === undefined) return match; // Keep original if not found
         charge?.(value.length); // before the string grows
         return value;
       });
-
-      // Step 3: Restore sentinel → literal %
-      res = res.replace(sentinelRegex, '%');
-
-      newRow[j] = res;
     }
     result[i] = newRow;
   }

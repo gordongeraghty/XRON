@@ -72,6 +72,38 @@ describe('substring search limits', () => {
     expect(values([huge, ...later])).toContain('later repeated value');
   });
 
+  // Each limit below is seen in whether a value that comes late is still found.
+  const value = 'THIS VALUE COMES AFTER EVERYTHING ELSE';
+  const late = [[value], [value], [value]];
+
+  /** Cells of 100 characters in which no piece of 6 is ever frequent. */
+  const unique = (count: number) => {
+    const r = random(11);
+    return Array.from({ length: count }, () => [word(r, LETTERS, 100)]);
+  };
+
+  // Without pruning, text like this would use up every step.
+  it('spends no steps on rare pieces', () => {
+    expect(values([...unique(9000), ...late])).toContain(value);
+  });
+
+  it('leaves out a cell past 1,000,000 characters, with steps to spare', () => {
+    expect(values([...unique(10_000), ...late])).not.toContain(value);
+  });
+
+  it('stops after its step budget', () => {
+    const same = Array.from({ length: 100 }, () => ['z'.repeat(1000)]);
+    expect(values([...same, ...late])).not.toContain(value);
+  });
+
+  // About 1,400,000 different pieces, each frequent, in 1,400,000 steps
+  it('stores at most 1,000,000 pieces', () => {
+    const r = random(5);
+    const cells = Array.from({ length: 450 }, () => [word(r, [...'acgt'], 100)]);
+    expect(values([...cells.slice(0, 200), ...late])).toContain(value);
+    expect(values([...cells, ...late])).not.toContain(value);
+  });
+
   // Every short piece of a 4-letter alphabet is frequent, so nothing is pruned.
   it('stays bounded on a small alphabet, and stays lossless', () => {
     const r = random(7);

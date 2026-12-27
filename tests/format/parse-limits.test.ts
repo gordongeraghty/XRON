@@ -48,6 +48,28 @@ describe('parser depth limit', () => {
     expect(() => parse(build(65, ''))).not.toThrow();
   });
 
+  it('counts an inline array in a key/value block', () => {
+    expect(() => parse(`@v2\n${indented(63, '[1]')}`)).not.toThrow();
+    expect(() => parse(`@v2\n${indented(64, '[]')}`)).not.toThrow();
+    expect(() => parse(`@v2\n${indented(64, '[1]')}`)).toThrow(TOO_DEEP);
+  });
+
+  it('counts an array written over several lines', () => {
+    const doc = (keys: number) => {
+      const lines = Array.from({ length: keys }, (_, i) => `${' '.repeat(i)}a:`);
+      const pad = ' '.repeat(keys);
+      return `@v2\n${lines.join('\n')}\n${pad}[\n${pad}1\n${pad}]`;
+    };
+    expect(() => parse(doc(63))).not.toThrow();
+    expect(() => parse(doc(64))).toThrow(TOO_DEEP);
+  });
+
+  it('counts schema instances in an array written over several lines', () => {
+    const doc = (n: number) => `@v2\n@S A: x\n[\n${nest(n, 'A(', ')', '1')}\n]`;
+    expect(() => parse(doc(63))).not.toThrow();
+    expect(() => parse(doc(64))).toThrow(TOO_DEEP);
+  });
+
   it('counts schema instances', () => {
     const doc = (n: number) => `@v2\n@S A: x\n${nest(n, 'A(', ')', '1')}`;
     expect(() => parse(doc(64))).not.toThrow();
@@ -105,8 +127,8 @@ describe('parser depth limit', () => {
   });
 
   it('throws on nesting that appears only after @T expansion', () => {
-    // No header line nests: each template only adds one more level around the cell.
-    const doc = `@v2\n@S A: c\n${'@T 0: [{}]\n'.repeat(2000)}@N1 A\n1`;
+    // The header only holds text; the nesting exists once it is put around the cell.
+    const doc = `@v2\n@S A: c\n@T 0: ${'['.repeat(2000)}{}${']'.repeat(2000)}\n@N1 A\n1`;
     const start = Date.now();
     expect(() => parse(doc)).toThrow(TOO_DEEP);
     expect(Date.now() - start).toBeLessThan(2000);
@@ -120,12 +142,12 @@ describe('parser decoded-length limit', () => {
     ['@D references', `@v2\n@D: ${long}\n@A 1 3\n$0, $0, $0`, 200],
     ['@P references', `@v3\n@S A: c\n@P: ${long}\n@N1 A\n%0;%0;%0;`, 200],
     ['@T prefix and suffix', `@v2\n@S A: c\n@T 0: ${long}{}${long}\n@N2 A\n1\n2`, 200],
-    ['empty @T applications', `@v2\n@S A: c\n${'@T 0: {}\n'.repeat(50)}@N2 A\n1\n2`, 50],
-    ['~ copies in an @N table', `@v3\n@S A: c\n@X:\n@N4 A\n${long}\n~\n~\n~`, 200],
-    ['~ copies in an @A table', `@v3\n@A 4 1\n${long}\n~\n~\n~`, 200],
-    ['numeric delta cells', `@v3\n@S A: c\n@X: 0\n@N4 A\n${'1'.repeat(15)}\n+1\n+1\n+1`, 30],
-    ['temporal delta cells', '@v3\n@S A: c\n@X: 0\n@N3 A\n20260101T000000Z\n+1s\n+1s', 20],
-    ['bigint delta cells', `@v3\n@S A: c?i\n@X: 0\n@N4 A\n${'9'.repeat(100)}n\n+1\n+1\n+1`, 200],
+    ['empty @T applications', `@v2\n@S A: c\n${'@T 0: {}\n'.repeat(50)}@N2 A\n1\n2`, 119],
+    ['~ copies in an @N table', `@v3\n@S A: c\n@X:\n@N4 A\n${long}\n~\n~\n~`, 300],
+    ['~ copies in an @A table', `@v3\n@A 4 1\n${long}\n~\n~\n~`, 300],
+    ['numeric delta cells', `@v3\n@S A: c\n@X: 0\n@N4 A\n${'1'.repeat(15)}\n+1\n+1\n+1`, 250],
+    ['temporal delta cells', '@v3\n@S A: c\n@X: 0\n@N3 A\n20260101T000000Z\n+1s\n+1s', 190],
+    ['bigint delta cells', `@v3\n@S A: c?i\n@X: 0\n@N4 A\n${'9'.repeat(100)}n\n+1\n+1\n+1`, 300],
     ['field names in a table', `@v2\n@S A: ${long}\n@N3 A\n1\n2\n3`, 200],
     ['field names in schema instances', `@v2\n@S A: ${long}\n[\nA(1)\nA(2)\nA(3)\n]`, 200],
   ];
@@ -136,10 +158,19 @@ describe('parser decoded-length limit', () => {
   });
 
   // In JSON each field costs its name, two quotes, a colon, a comma and a value.
+  // Each row costs 50 more.
   it('charges every field more than its name', () => {
     const doc = `@v2\n@S A: c\n@N100 A\n${'1\n'.repeat(100)}`;
-    expect(() => parseWithLimit(doc, undefined, 900)).not.toThrow();
-    expect(() => parseWithLimit(doc, undefined, 899)).toThrow(TOO_LONG);
+    expect(() => parseWithLimit(doc, undefined, 5900)).not.toThrow();
+    expect(() => parseWithLimit(doc, undefined, 5899)).toThrow(TOO_LONG);
+  });
+
+  it.each([
+    ['a schema table', `@v2\n@S A: c\n@N100 A\n${'1\n'.repeat(100)}`],
+    ['an @A table', `@v2\n@A 100 1\n${'1\n'.repeat(100)}`],
+  ])('charges 50 for every row of %s', (_, doc) => {
+    expect(() => parseWithLimit(doc, undefined, 4999)).toThrow(TOO_LONG);
+    expect(() => parseWithLimit(doc, undefined, 5900)).not.toThrow();
   });
 
   it('is unlimited in the library', () => {
@@ -166,6 +197,39 @@ describe('parser header validation', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(parse(doc)).toEqual([[1]]);
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('reports a second @C line and does not check it', () => {
+    const doc = '@v1\n@C zzz\n@C 00000000\n@C 00000000\n@A 1 1\n1';
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(parse(doc)).toEqual([[1]]);
+    expect(warn.mock.calls.map(c => c[0])).toEqual([
+      'XRON: Malformed checksum line',
+      'XRON: More than one @C line',
+    ]);
+  });
+
+  it('keeps the first @T of a column and reports a second', () => {
+    const doc = '@v2\n@S A: c, d\n@T 0: x{}\n@T 0: y{}\n@N1 A\n1, 2';
+    expect(() => parse(doc, { strictValidation: true })).toThrow(/second @T for column 0/);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(parse(doc)).toEqual([{ c: 'x1', d: 2 }]);
+  });
+
+  it('accepts a base62 UUID of 22 characters', () => {
+    expect(() => parse(`@v3\n[^${'1'.repeat(22)}]`)).not.toThrow();
+    expect(() => parse(`@v3\n[^${'1'.repeat(23)}]`)).toThrow(/base62/);
+  });
+
+  it('keeps a key whose nested block is only blank lines', () => {
+    expect(parse('@v2\na:\n\nb: 1')).toEqual({ a: {}, b: 1 });
+  });
+
+  it('keeps the text "\\x00PCNT\\x00" (it once decoded to "%")', () => {
+    const value = Array.from({ length: 8 }, (_, id) => ({ id, note: `${id} shared phrase here 100% \x00PCNT\x00 %% ${id}` }));
+    const out = XRON.stringify(value, { level: 3 });
+    expect(out).toContain('@P:');
+    expect(parse(out, { strictValidation: true })).toEqual(value);
   });
 
   it('still accepts a missing @C in strict mode', () => {

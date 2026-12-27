@@ -44,6 +44,9 @@ interface ParseState {
 /** What a field costs besides its name in JSON: quotes, colon, comma and an empty value. */
 const FIELD_COST = 8;
 
+/** What a table row costs, however few or short its fields: a row is an object or array. */
+const ROW_COST = 50;
+
 /**
  * Parse an XRON string back to a JavaScript value.
  */
@@ -199,6 +202,8 @@ function parseDocument(input: string, state: ParseState): XronDocument {
   // null means "no @X header present" — a document from before this header
   // existed, where the decoder must fall back to inferring delta columns.
   let deltaColumnHeader: number[] | null = null;
+  let checksumSeen = false;
+  const templateColumns = new Set<number>();
 
   while (lineIdx < lines.length) {
     const line = lines[lineIdx].trim();
@@ -221,6 +226,14 @@ function parseDocument(input: string, state: ParseState): XronDocument {
         break;
       }
       case 'checksum': {
+        // Each check hashes the whole document, so there is only one.
+        if (checksumSeen) {
+          validationIssue('XRON: More than one @C line', strict);
+          // Warn once, then pass over the others.
+          while (lines[lineIdx]?.trim().startsWith('@C')) lineIdx++;
+          break;
+        }
+        checksumSeen = true;
         const expectedHex = parseChecksumHeader(line);
         if (expectedHex) {
           // Verify: rebuild the payload without the @C line, then CRC32 it
@@ -275,7 +288,13 @@ function parseDocument(input: string, state: ParseState): XronDocument {
       case 'template': {
         const tmpl = parseTemplateHeader(line);
         if (tmpl) {
-          columnTemplates.push(tmpl);
+          // The encoder writes at most one template per column.
+          if (templateColumns.has(tmpl.columnIndex)) {
+            validationIssue(`XRON: A second @T for column ${tmpl.columnIndex}`, strict);
+          } else {
+            templateColumns.add(tmpl.columnIndex);
+            columnTemplates.push(tmpl);
+          }
         }
         lineIdx++;
         break;
@@ -357,6 +376,7 @@ function parseDataSection(
     // Optimization (Bolt): Using pre-allocated arrays and imperative for-loops
     // instead of .map() to avoid callback allocation and O(N) traversal overhead.
     // Benchmark shows ~26% performance improvement for large datasets (e.g., 264ms -> 194ms for 10k rows).
+    charge(state, ROW_COST * dataRows.length);
     let cells: string[][] = new Array(dataRows.length);
     for (let i = 0; i < dataRows.length; i++) {
       cells[i] = splitRow(dataRows[i]);
@@ -494,7 +514,7 @@ function decodeSchemaRows(
   // once, before templates and repeats can make rows as wide as the schema.
   let keyLength = 0;
   for (const field of schema.fields) keyLength += field.length + FIELD_COST;
-  charge(state, keyLength * rows.length);
+  charge(state, (keyLength + ROW_COST) * rows.length);
 
   // Split each row into cells
   // Optimization (Bolt): Using pre-allocated arrays and imperative for-loops
@@ -787,23 +807,24 @@ function parseKeyValueBlock(
 
     if (valuePart === '') {
       // Value is on next indented lines — collect nested block
+      // Blank lines belong to the block but are not collected: at every level
+      // of nesting they would be copied again.
       const nestedLines: string[] = [];
       const baseIndent = getIndent(line);
       let j = i + 1;
       while (j < lines.length) {
-        const nextIndent = getIndent(lines[j]);
-        if (lines[j].trim() === '' || nextIndent > baseIndent) {
+        if (lines[j].trim() !== '') {
+          if (getIndent(lines[j]) <= baseIndent) break;
           nestedLines.push(lines[j]);
-          j++;
-        } else {
-          break;
         }
+        j++;
       }
+      const hasBlock = j > i + 1;
+      const trimmedFirst = lines[i + 1]?.trim() ?? '';
       i = j - 1;
 
-      if (nestedLines.length > 0) {
-        const nestedStr = nestedLines.map(l => l).join('\n');
-        const trimmedFirst = nestedLines[0]?.trim() ?? '';
+      if (hasBlock) {
+        const nestedStr = nestedLines.join('\n');
         if (trimmedFirst === '[') {
           setKey(result, key, parseInlineArray(
             nestedLines.map(l => l.trim()),

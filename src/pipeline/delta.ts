@@ -82,6 +82,18 @@ function toBigInt(raw: string): bigint {
   return BigInt(raw.endsWith('n') ? raw.slice(0, -1) : raw);
 }
 
+// Arithmetic on longer numbers takes seconds for each row.
+const MAX_BIGINT_DIGITS = 100_000;
+
+/** toBigInt for a value that is added to or from. */
+function toOperand(raw: string): bigint {
+  // Two more for the sign and the "n"
+  if (raw.length > MAX_BIGINT_DIGITS + 2) {
+    throw new RangeError('BigInt delta column value is too long');
+  }
+  return toBigInt(raw);
+}
+
 /**
  * Parse a date string (ISO or compact) to epoch seconds.
  * Handles both "2026-04-01T10:30:00Z" and "20260401T103000Z".
@@ -539,18 +551,21 @@ export function decodeDeltaRows(
         result[row][col] = rebuilt;
       }
     } else if (isBigInt) {
-      let currentValue = toBigInt(result[0][col]);
+      // The last literal is converted only when a delta follows it.
+      let literal = result[0][col];
+      let currentValue: bigint | undefined;
 
       for (let row = 1; row < result.length; row++) {
         const raw = result[row][col];
         if (raw.startsWith('+') || (raw.startsWith('-') && raw.length > 1)) {
-          currentValue = currentValue + toBigInt(raw);
+          currentValue = (currentValue ?? toOperand(literal)) + toOperand(raw);
           // Re-emit with the 'n' marker so the value still identifies itself
           // as a BigInt once it reaches the type decoder.
           result[row][col] = `${currentValue}n`;
           charge?.(result[row][col].length);
         } else {
-          currentValue = toBigInt(raw);
+          literal = raw;
+          currentValue = undefined;
         }
       }
     } else {

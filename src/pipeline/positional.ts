@@ -103,43 +103,40 @@ function detectTabSeparator(row: string): boolean {
  * Auto-detects whether the row uses tab or comma separators.
  */
 export function splitRow(row: string): string[] {
-  const useTab = detectTabSeparator(row);
+  // The quick look first: the full one is made at every level of nesting.
+  const useTab = row.includes('\t') && detectTabSeparator(row);
   const values: string[] = [];
-  let current = '';
+  let start = 0;
   let inQuotes = false;
   let depth = 0; // nesting depth for (), [], {}
 
   let isEscaped = false;
 
+  // Values are sliced, not built up: nested instances are split once per level.
   for (let i = 0; i < row.length; i++) {
     const ch = row[i];
 
     if (ch === '\\' && !isEscaped) {
       isEscaped = true;
-      current += ch;
       continue;
     }
 
     if (ch === '"' && !isEscaped) {
       inQuotes = !inQuotes;
-      current += ch;
     } else if (!inQuotes && (ch === '(' || ch === '[' || ch === '{')) {
       depth++;
-      current += ch;
     } else if (!inQuotes && (ch === ')' || ch === ']' || ch === '}')) {
       depth--;
-      current += ch;
     } else if (useTab ? (ch === '\t' && !inQuotes && depth === 0) : (ch === ',' && !inQuotes && depth === 0)) {
-      values.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
+      values.push(row.slice(start, i).trim());
+      start = i + 1;
     }
     isEscaped = false;
   }
 
-  if (current.trim().length > 0) {
-    values.push(current.trim());
+  const last = row.slice(start).trim();
+  if (last) {
+    values.push(last);
   }
 
   return values;

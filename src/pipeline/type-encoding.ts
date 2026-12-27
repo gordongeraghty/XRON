@@ -249,6 +249,8 @@ export function uuidToBase62(uuid: string): string {
  * Convert a base62 string back to a UUID.
  */
 export function base62ToUuid(b62: string): string {
+  // A UUID takes at most 22; a long one would take quadratic time.
+  if (b62.length > 22) throw new Error('Invalid base62 UUID: longer than 22 characters');
   let num = 0n;
   const base = BigInt(62);
   for (const ch of b62) {
