@@ -9,7 +9,7 @@
       "name": "xron",
       "source": ".",
       "description": "Zero-dependency lossless JSON token compression MCP server, --wrap proxy, CLI, and agent skill cutting structured tool outputs up to 80%.",
-      "version": "0.7.0"
+      "version": "0.7.1"
     }
   ]
 }

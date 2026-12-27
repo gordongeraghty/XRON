@@ -1,6 +1,6 @@
 {
   "name": "xron-format",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "mcpName": "io.github.gordongeraghty/xron",
   "description": "Zero-dependency lossless JSON token compressor, CLI, dual-mode MCP server (--wrap proxy), and LLM integrations",
   "homepage": "https://gordongeraghty.github.io/XRON/",

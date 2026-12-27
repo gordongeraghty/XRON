@@ -21,9 +21,9 @@ function getCliVersion(): string {
     const twoUp = path.resolve(dir, '../../package.json');
     const pkgPath = existsSync(oneUp) ? oneUp : twoUp;
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { version?: string };
-    return pkg.version ?? '0.7.0';
+    return pkg.version ?? '0.7.1';
   } catch {
-    return '0.7.0';
+    return '0.7.1';
   }
 }
 
