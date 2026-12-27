@@ -22,6 +22,8 @@ describe('Unified Package & Ecosystem Manifest Contracts', () => {
     expect(pkg.files.indexOf('!docs/agents')).toBeGreaterThan(pkg.files.indexOf('docs'));
     expect(serverJson.name).toBe(pkg.mcpName);
     expect(serverJson.version).toBe(pkg.version);
+    // The MCP Registry rejects a longer description, after npm has already published.
+    expect(serverJson.description.length).toBeLessThanOrEqual(100);
     expect(serverJson.packages[0].identifier).toBe(pkg.name);
     expect(serverJson.packages[0].version).toBe(pkg.version);
     expect(pluginJson.version).toBe(pkg.version);
