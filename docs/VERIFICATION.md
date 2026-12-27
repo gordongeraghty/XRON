@@ -131,7 +131,9 @@ Added for 0.7.2. `tests/format/parse-limits.test.ts` checks that 64 nested level
 every form of nesting, that everything `stringify` accepts can be read back, and that the decoded-size
 limit counts each way a document can expand. `tests/format/special-keys.test.ts` round-trips keys named
 `__proto__`, `constructor` and `prototype` at every level.
-`tests/format/unit/substring-dict-search.test.ts` compares the faster text search with the one it replaced.
+`tests/format/unit/substring-dict-search.test.ts` compares the faster text search with the one it replaced. `tests/format/parse-cost.test.ts` and `encode-cost.test.ts`
+read and write inputs that once took many seconds. `tests/mcp/inexact-numbers.test.ts` checks numbers that JavaScript
+cannot keep.
 
 ---
 

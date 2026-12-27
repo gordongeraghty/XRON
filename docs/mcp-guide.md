@@ -58,6 +58,7 @@ A text item in a reply is compressed only when all of these are true:
 - The reply is not marked `isError: true`.
 - The text starts with `{` or `[` and is valid JSON.
 - It is at least 150 bytes (change with `--min-size`).
+- It holds no number that JavaScript would round, such as a 19-digit ID written without quotes.
 - `auto` chooses XRON over plain JSON.
 - The XRON, with its one-line legend, is smaller in bytes than the original.
 

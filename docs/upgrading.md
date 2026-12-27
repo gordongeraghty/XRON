@@ -4,7 +4,8 @@
 
 Install the newest version. The text format is the same, and stored text needs no change.
 
-- **Update soon** if you use the MCP server on Windows, or decode XRON text that comes from someone else. 0.7.2 fixes security faults in both: see the [changelog](../CHANGELOG.md).
+- **Update soon** if you use the MCP server or wrap mode, or decode XRON text that comes from someone else. 0.7.2 fixes security faults: see the [changelog](../CHANGELOG.md).
+- **Check long ID numbers.** Before 0.7.2, wrap mode, `xron_compress` and `xron compress` rounded whole numbers above about 9 quadrillion that were not written as text. Encode such data again from the source.
 - Columns named `constructor`, `prototype` or `__proto__` were in the text but were lost when it was read. Read the same text again with 0.7.2.
 - `parse` can now return an object with its own `__proto__` key, as `JSON.parse` does. Filter it before you deep-merge data from someone else.
 - In wrap mode, tools no longer show an `outputSchema`.

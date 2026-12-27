@@ -6,6 +6,8 @@
 | :--- | :--- | :--- |
 | XRON barely shrinks my API reply | The records are inside an object, such as `{"rows": [...]}` | Pass the array itself: `XRON.stringify(reply.rows)` ([why](choosing-a-level.md#tables-must-be-the-top-level-value)) |
 | `xron_compress` or `auto` returned plain JSON | The input is under the minimum size (150 bytes in the MCP server), or no level has a lower estimate | This is intended. To force XRON, use level `2` |
+| Long ID numbers end in zeros, such as `1234567890123456800` | A version before 0.7.2, or your own `JSON.parse`, rounded them | Use `xron-format@latest`. In your own code keep such IDs as text ([details](reference.md#what-does-not-round-trip)) |
+| `The JSON holds a number that JavaScript cannot keep exactly` | The same kind of number, at level 1, 2 or 3 | Write the number as text, or use `auto`, which returns the JSON unchanged |
 | `parse` logged `Checksum mismatch` but returned data | Strict validation is off | Pass `{ strictValidation: true }` and get the text again |
 | `Checksum mismatch` or a row-count error is thrown | The text was cut, edited, or its line endings became CRLF | Send the whole text unchanged |
 | A wrapped tool fails with `has an output schema but did not return structured content` | A version before 0.7.2 | Use `xron-format@latest` and restart the app ([details](mcp-guide.md#tools-with-an-output-schema)) |

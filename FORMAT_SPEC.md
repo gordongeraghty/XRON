@@ -77,7 +77,7 @@ Declares the number of rows following for a specific schema.
 ### 2.7 `@C` — Integrity Checksum
 CRC32 checksum of the document's UTF-8 text with the `@C` line removed and lines joined by `\n`. It detects cut-off or changed text. Converting line endings to CRLF also causes a mismatch.
 - **Format:** `@C <8-char lowercase hex>`
-- **Position:** Immediately after the `@v` line.
+- **Position:** Immediately after the `@v` line. A document has at most one.
 - **Verification:** On parse, if `@C` is present, the payload is re-checksummed and compared. Mismatch triggers a warning (or throws with `strictValidation: true`). A malformed `@C` line is treated the same way.
 - **Backwards compatible:** Data without `@C` parses normally, in strict mode too. The `xron_decompress` tool refuses it.
 - **Not present** on raw JSON returned by `level: 'auto'` or on a bare top-level value.
