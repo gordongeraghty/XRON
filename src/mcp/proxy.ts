@@ -189,7 +189,9 @@ export function startProxyServer(
 
   /** Changes one reply from the server in place. False when nothing changed. */
   const rewrite = (msg: JsonRpcMessage, line: string): boolean => {
-    let changed = removeOutputSchemas(msg);
+    // Writing a message again would round a number that JavaScript cannot keep.
+    if (Array.isArray(msg) && holdsInexactNumber(line)) return false;
+    const changed = removeOutputSchemas(msg);
     if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return changed;
     if (msg.id === undefined || msg.id === null || msg.method !== undefined) return changed;
 
@@ -199,7 +201,6 @@ export function startProxyServer(
     }
 
     const content = msg.result?.content;
-    // Writing the message again would round a number that JavaScript cannot keep.
     if (method !== 'tools/call' || !Array.isArray(content) || holdsInexactNumber(line)) return changed;
 
     const result = msg.result!;

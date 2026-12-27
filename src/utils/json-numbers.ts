@@ -37,5 +37,8 @@ function isKept(token: string): boolean {
     while (digits[end - 1] === '0') end--;
     digits = digits.slice(0, end).replace('.', '');
   }
-  return digits.replace(/^0+/, '').length <= 17;
+  digits = digits.replace(/^0+/, '');
+  // Zero, though it holds other digits: too small to keep
+  if (value === 0 && digits !== '') return false;
+  return digits.length <= 17;
 }

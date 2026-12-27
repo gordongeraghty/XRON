@@ -84,6 +84,8 @@ function toBigInt(raw: string): bigint {
 
 // Arithmetic on longer numbers takes seconds for each row.
 const MAX_BIGINT_DIGITS = 100_000;
+// The encoder writes no deltas for a column that reaches this (99,943 digits)
+const MAX_DELTA_BIGINT = 1n << 332_000n;
 
 /** toBigInt for a value that is added to or from. */
 function toOperand(raw: string): bigint {
@@ -255,6 +257,8 @@ function analyzeNumericColumn(
     for (let r = 0; r < values.length; r++) {
       bigValues[r] = BigInt(values[r] as number | bigint);
     }
+    if (bigValues.some(v => v >= MAX_DELTA_BIGINT || v <= -MAX_DELTA_BIGINT)) return null;
+
     const deltas: bigint[] = [];
     for (let i = 1; i < bigValues.length; i++) {
       deltas.push(bigValues[i] - bigValues[i - 1]);

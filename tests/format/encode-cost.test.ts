@@ -36,4 +36,11 @@ describe('encoding time and size', () => {
     const out = XRON.stringify(rows, { level });
     expect((XRON.parse(out) as unknown[]).length).toBe(rows.length);
   });
+
+  it('reads back every BigInt column it writes, however long the numbers', () => {
+    const base = 10n ** 100_001n;
+    const rows = [0n, 1n, 2n, 3n].map(i => ({ id: base + i, name: 'x' }));
+    const text = XRON.stringify(rows, { level: 3 });
+    expect(XRON.parse(text, { strictValidation: true })).toEqual(rows);
+  });
 });
