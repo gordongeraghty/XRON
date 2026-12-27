@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { XRON } from '../../src/index.js';
 import { parse, parseWithLimit } from '../../src/parse.js';
+import { within } from '../within.js';
 
 const TOO_DEEP = 'Maximum parsing depth exceeded';
 const TOO_LONG = 'Maximum decoded length exceeded';
@@ -121,17 +122,13 @@ describe('parser depth limit', () => {
 
   it('throws on nesting that appears only after @P expansion', () => {
     const doc = `@v3\n@S A: c\n@P: [[[[[[[[[[, ]]]]]]]]]]\n@N1 A\n${'%0;'.repeat(2000)}${'%1;'.repeat(2000)}`;
-    const start = Date.now();
-    expect(() => parse(doc)).toThrow(TOO_DEEP);
-    expect(Date.now() - start).toBeLessThan(2000);
+    within(2000, () => expect(() => parse(doc)).toThrow(TOO_DEEP));
   });
 
   it('throws on nesting that appears only after @T expansion', () => {
     // The header only holds text; the nesting exists once it is put around the cell.
     const doc = `@v2\n@S A: c\n@T 0: ${'['.repeat(2000)}{}${']'.repeat(2000)}\n@N1 A\n1`;
-    const start = Date.now();
-    expect(() => parse(doc)).toThrow(TOO_DEEP);
-    expect(Date.now() - start).toBeLessThan(2000);
+    within(2000, () => expect(() => parse(doc)).toThrow(TOO_DEEP));
   });
 });
 

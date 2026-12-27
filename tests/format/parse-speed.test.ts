@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { parse } from '../../src/parse.js';
 import { decodeRepeatRows } from '../../src/pipeline/delta.js';
+import { within } from '../within.js';
 
 // Slow CI machines need more than the usual 5 seconds.
 vi.setConfig({ testTimeout: 120_000 });
@@ -16,9 +17,7 @@ const ragged = (rest: string): string[][] => [
 describe('rows shorter than the first', () => {
   it('copies repeat markers in time linear in the cells', () => {
     const rows = ragged('~');
-    const start = Date.now();
-    const out = decodeRepeatRows(rows);
-    expect(Date.now() - start).toBeLessThan(2000);
+    const out = within(2000, () => decodeRepeatRows(rows));
     expect(out[N - 1]).toEqual(['a']);
   });
 
@@ -41,8 +40,6 @@ describe('rows shorter than the first', () => {
   it('infers delta columns in time linear in the cells', () => {
     const rows = ragged('b').map(row => row.join(','));
     const doc = `@v3\n@S A: c\n@N${N} A\n${rows.join('\n')}`;
-    const start = Date.now();
-    expect(parse(doc)).toHaveLength(N);
-    expect(Date.now() - start).toBeLessThan(2000);
+    within(2000, () => expect(parse(doc)).toHaveLength(N));
   });
 });

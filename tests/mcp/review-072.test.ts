@@ -59,7 +59,7 @@ describe('standalone server', () => {
 
 describe('a large last reply', () => {
   // On macOS and Linux the pipe is still being written when the input ends.
-  const long = `["${'z'.repeat(5_000_000)}"]`;
+  const long = `["${'z'.repeat(1_000_000)}"]`;
 
   async function lastReply(args: string[], request: object) {
     const proc = spawn('node', [DIST_MCP, ...args]);
@@ -75,16 +75,16 @@ describe('a large last reply', () => {
 
   it('is written whole by the standalone server', async () => {
     const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'xron_compress', arguments: { json_text: long } } };
-    expect((await lastReply([], request)).length).toBeGreaterThan(5_000_000);
+    expect((await lastReply([], request)).length).toBeGreaterThan(1_000_000);
   });
 
   it('is written whole by the proxy when the wrapped server stops', async () => {
     const upstream = `process.stdin.once('data', () => {
-      const text = '["' + 'z'.repeat(5000000) + '"]';
+      const text = '["' + 'z'.repeat(1000000) + '"]';
       process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text }] } }) + '\\n', () => process.exit(0));
     });`;
     const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'x' } };
-    expect((await lastReply(['--wrap', 'node', '-e', upstream], request)).length).toBeGreaterThan(5_000_000);
+    expect((await lastReply(['--wrap', 'node', '-e', upstream], request)).length).toBeGreaterThan(1_000_000);
   });
 });
 

@@ -10,6 +10,7 @@ import {
   resolveWorkspaceSafePath,
 } from '../../src/mcp/tools.js';
 import { crc32Hex } from '../../src/utils/crc32.js';
+import { within } from '../within.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TMP_DIR = path.resolve(__dirname, '../.tmp-mcp-hardening');
@@ -211,8 +212,8 @@ describe('xron-mcp hardening', () => {
 
   it('looks for that comment in linear time', async () => {
     const xron_text = '[' + '\n\n<!-- xron_meta: '.repeat(40_000);
-    const start = Date.now();
-    await handleStandaloneToolCall('xron_decompress', { xron_text });
-    expect(Date.now() - start).toBeLessThan(2000);
+    // The tool does all its work before it returns the promise.
+    const reply = within(2000, () => handleStandaloneToolCall('xron_decompress', { xron_text }));
+    await reply;
   });
 });

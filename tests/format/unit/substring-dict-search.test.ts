@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { XRON } from '../../../src/index.js';
 import { buildSubstringDictionary } from '../../../src/pipeline/substring-dict.js';
 import { referenceSubstringDictionary } from './substring-dict-reference.js';
+import { within } from '../../within.js';
 
 // Slow CI machines need more than the usual 5 seconds.
 vi.setConfig({ testTimeout: 120_000 });
@@ -112,9 +113,7 @@ describe('substring search limits', () => {
     const r = random(7);
     const rows = Array.from({ length: 5000 }, (_, id) => ({ id, dna: word(r, [...'acgt'], 100) }));
     const cells = rows.map(row => [row.dna]);
-    const start = Date.now();
-    expect(() => buildSubstringDictionary(cells)).not.toThrow();
-    expect(Date.now() - start).toBeLessThan(10_000);
+    within(10_000, () => expect(() => buildSubstringDictionary(cells)).not.toThrow());
     const out = XRON.stringify(rows, { level: 3 });
     expect(XRON.parse(out, { strictValidation: true })).toEqual(rows);
   }, 60_000);
