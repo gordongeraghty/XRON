@@ -205,7 +205,8 @@ export function stringify(value: any, options?: XronOptions): string {
 
   // Encode the data
   const dataLines = encodeData(value, schemas, dictLookup, level, opts, seen, 0);
-  lines.push(...dataLines);
+  // One push each: spreading over about 120,000 arguments overflows the stack.
+  for (const line of dataLines) lines.push(line);
 
   // Build output without checksum, then insert @C after the version header
   const payload = lines.join(sepConfig.rowSep);
@@ -499,7 +500,7 @@ function encodeSchemaArray(
   } else {
     // Cardinality guard
     lines.push(formatCardinalityHeader(arr.length, schemaName));
-    lines.push(...rows);
+    for (const row of rows) lines.push(row);
   }
 
   return lines;

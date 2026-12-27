@@ -190,11 +190,12 @@ function hasUnsafeDelimiterAtDepthZero(s: string): boolean {
 function longestCommonPrefix(strs: string[]): string {
   if (strs.length === 0) return '';
   let prefix = strs[0];
+  // Count, then slice once: shortening one character at a time is quadratic.
   for (let i = 1; i < strs.length; i++) {
-    while (!strs[i].startsWith(prefix)) {
-      prefix = prefix.slice(0, -1);
-      if (prefix === '') return '';
-    }
+    const s = strs[i];
+    let k = 0;
+    while (k < prefix.length && s[k] === prefix[k]) k++;
+    prefix = prefix.slice(0, k);
   }
   return prefix;
 }
@@ -204,10 +205,10 @@ function longestCommonSuffix(strs: string[]): string {
   if (strs.length === 0) return '';
   let suffix = strs[0];
   for (let i = 1; i < strs.length; i++) {
-    while (!strs[i].endsWith(suffix)) {
-      suffix = suffix.slice(1);
-      if (suffix === '') return '';
-    }
+    const s = strs[i];
+    let k = 0;
+    while (k < suffix.length && s[s.length - 1 - k] === suffix[suffix.length - 1 - k]) k++;
+    suffix = suffix.slice(suffix.length - k);
   }
   return suffix;
 }
