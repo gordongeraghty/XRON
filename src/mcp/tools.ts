@@ -332,6 +332,15 @@ export function compressToolContentItems(
 }
 
 /**
+ * Drop one trailing "<!-- xron_meta: ... -->" comment. Not a regex: one that
+ * ends in `$` takes quadratic time over many repeated openings.
+ */
+function stripMetaComment(text: string): string {
+  const at = text.lastIndexOf('\n\n<!-- xron_meta: ');
+  return at !== -1 && text.slice(at).trimEnd().endsWith(' -->') ? text.slice(0, at) : text;
+}
+
+/**
  * `xron_decompress` promises to verify, so an XRON document must carry its
  * checksum. The library accepts one without it (FORMAT_SPEC 2.7). Raw JSON and
  * bare values have none to carry.
@@ -402,7 +411,7 @@ export async function handleStandaloneToolCall(
         const nlIdx = xronText.indexOf('\n');
         stripped = nlIdx === -1 ? '' : xronText.slice(nlIdx + 1);
       }
-      stripped = stripped.replace(/\n\n<!-- xron_meta: [\s\S]*? -->\s*$/, '');
+      stripped = stripMetaComment(stripped);
       assertVerifiable(stripped);
       const parsed = parseWithLimit(stripped, { strictValidation: true }, MAX_DECODED_LENGTH);
       const pretty = args.pretty === true;

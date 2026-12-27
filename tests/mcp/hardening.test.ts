@@ -201,4 +201,18 @@ describe('xron-mcp hardening', () => {
     // Compared as a boolean: a failing toBe would diff 10 MB of text.
     expect(compressToolContentItems(items)[0] === items[0]).toBe(true);
   });
+
+  it('removes one trailing xron_meta comment before decompressing', async () => {
+    const rows = [{ id: 1, name: 'ok' }];
+    const xron_text = `${JSON.stringify(rows)}\n\n<!-- xron_meta: {"used_xron":false} -->\n`;
+    const res = await handleStandaloneToolCall('xron_decompress', { xron_text });
+    expect(res.content[0].text).toBe(JSON.stringify(rows));
+  });
+
+  it('looks for that comment in linear time', async () => {
+    const xron_text = '[' + '\n\n<!-- xron_meta: '.repeat(40_000);
+    const start = Date.now();
+    await handleStandaloneToolCall('xron_decompress', { xron_text });
+    expect(Date.now() - start).toBeLessThan(2000);
+  });
 });

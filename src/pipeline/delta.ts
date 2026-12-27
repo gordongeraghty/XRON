@@ -593,8 +593,12 @@ export function decodeRepeatRows(
     result[r] = newRow;
   }
 
-  for (let col = 0; col < (rows[0]?.length ?? 0); col++) {
-    for (let row = 1; row < result.length; row++) {
+  // Rows first, then only the cells each row has: a long first row over many
+  // short ones must not cost rows x width.
+  const width = rows[0]?.length ?? 0;
+  for (let row = 1; row < result.length; row++) {
+    const cols = Math.min(result[row].length, width);
+    for (let col = 0; col < cols; col++) {
       if (result[row][col] === '~') {
         charge?.(result[row - 1][col]?.length ?? 0);
         result[row][col] = result[row - 1][col];

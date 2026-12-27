@@ -41,6 +41,9 @@ interface ParseState {
   strict: boolean;
 }
 
+/** What a field costs besides its name in JSON: quotes, colon, comma and an empty value. */
+const FIELD_COST = 8;
+
 /**
  * Parse an XRON string back to a JavaScript value.
  */
@@ -490,7 +493,7 @@ function decodeSchemaRows(
   // Every object built below carries every field name. Charged for all rows at
   // once, before templates and repeats can make rows as wide as the schema.
   let keyLength = 0;
-  for (const field of schema.fields) keyLength += field.length + 1;
+  for (const field of schema.fields) keyLength += field.length + FIELD_COST;
   charge(state, keyLength * rows.length);
 
   // Split each row into cells
@@ -538,15 +541,20 @@ function decodeSchemaRows(
       // from a literal negative number, which is the bug @X exists to remove —
       // but for an old document the information was never recorded, so it
       // cannot be recovered here.
-      for (let col = 0; col < (cells[0]?.length ?? 0); col++) {
-        for (let row = 1; row < cells.length; row++) {
+      // Only the cells each row has (rows may be shorter than the first). The
+      // first matching row of a column decides whether it is temporal.
+      const width = cells[0]?.length ?? 0;
+      for (let row = 1; row < cells.length; row++) {
+        const cols = Math.min(cells[row].length, width);
+        for (let col = 0; col < cols; col++) {
+          if (deltaColumns.has(col)) continue;
           const val = cells[row][col];
-          if (val.startsWith('+') || (val.startsWith('-') && val.length > 1 && /^\-\d/.test(val))) {
+          // A repeat marker under a shorter row leaves the cell undefined.
+          if (val?.startsWith('+') || (val?.startsWith('-') && val.length > 1 && /^\-\d/.test(val))) {
             deltaColumns.add(col);
             if (val.endsWith('s')) {
               temporalColumns.add(col);
             }
-            break;
           }
         }
       }
@@ -637,7 +645,7 @@ function decodeSchemaInstance(
   depth: number,
 ): Record<string, unknown> {
   checkDepth(depth, state);
-  for (const field of schema.fields) charge(state, field.length + 1);
+  for (const field of schema.fields) charge(state, field.length + FIELD_COST);
   const values = splitRow(argsStr);
   const obj: Record<string, unknown> = {};
 

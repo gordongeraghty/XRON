@@ -135,6 +135,13 @@ describe('parser decoded-length limit', () => {
     expect(() => parseWithLimit(doc, undefined, limit)).toThrow(new RangeError(TOO_LONG));
   });
 
+  // In JSON each field costs its name, two quotes, a colon, a comma and a value.
+  it('charges every field more than its name', () => {
+    const doc = `@v2\n@S A: c\n@N100 A\n${'1\n'.repeat(100)}`;
+    expect(() => parseWithLimit(doc, undefined, 900)).not.toThrow();
+    expect(() => parseWithLimit(doc, undefined, 899)).toThrow(TOO_LONG);
+  });
+
   it('is unlimited in the library', () => {
     expect(() => parse(cases[0][1])).not.toThrow();
   });
