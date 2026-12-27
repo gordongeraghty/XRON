@@ -1,6 +1,6 @@
 # XRON (Extensible Reduced Object Notation)
 
-> Zero-dependency npm package (`xron-format@0.7.1`) that writes arrays of JSON records in less space. It holds a library, a command-line tool, an MCP server with a `--wrap` proxy, and LangChain, LlamaIndex and Vercel AI SDK helpers. Code can decode the text back to the same JSON data.
+> Zero-dependency npm package (`xron-format@0.7.2`) that writes arrays of JSON records in less space. It holds a library, a command-line tool, an MCP server with a `--wrap` proxy, and LangChain, LlamaIndex and Vercel AI SDK helpers. Code can decode the text back to the same JSON data.
 
 Tables are encoded only when the top-level value is an array of two or more objects with the same two or more keys in the same order. `{"rows": [...]}` is written inline with every key repeated, so pass the array itself. Lossless does not mean that a model reads the text as well as JSON.
 

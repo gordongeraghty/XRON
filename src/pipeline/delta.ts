@@ -82,6 +82,20 @@ function toBigInt(raw: string): bigint {
   return BigInt(raw.endsWith('n') ? raw.slice(0, -1) : raw);
 }
 
+// Arithmetic on longer numbers takes seconds for each row.
+const MAX_BIGINT_DIGITS = 100_000;
+// The encoder writes no deltas for a column that reaches this (99,943 digits)
+const MAX_DELTA_BIGINT = 1n << 332_000n;
+
+/** toBigInt for a value that is added to or from. */
+function toOperand(raw: string): bigint {
+  // Two more for the sign and the "n"
+  if (raw.length > MAX_BIGINT_DIGITS + 2) {
+    throw new RangeError('BigInt delta column value is too long');
+  }
+  return toBigInt(raw);
+}
+
 /**
  * Parse a date string (ISO or compact) to epoch seconds.
  * Handles both "2026-04-01T10:30:00Z" and "20260401T103000Z".
@@ -243,6 +257,8 @@ function analyzeNumericColumn(
     for (let r = 0; r < values.length; r++) {
       bigValues[r] = BigInt(values[r] as number | bigint);
     }
+    if (bigValues.some(v => v >= MAX_DELTA_BIGINT || v <= -MAX_DELTA_BIGINT)) return null;
+
     const deltas: bigint[] = [];
     for (let i = 1; i < bigValues.length; i++) {
       deltas.push(bigValues[i] - bigValues[i - 1]);
@@ -480,6 +496,7 @@ export function decodeDeltaRows(
   deltaColumns: Set<number>,
   bigintColumns?: Set<number>,
   temporalColumns?: Set<number>,
+  charge?: (length: number) => void,
 ): string[][] {
   if (rows.length === 0) return rows;
 
@@ -534,20 +551,25 @@ export function decodeDeltaRows(
         currentEpoch = currentEpoch + deltaSec;
         const rebuilt = formatCompactFromEpoch(currentEpoch, dateOnly, fracDigits);
         if (rebuilt === null) continue;
+        charge?.(rebuilt.length);
         result[row][col] = rebuilt;
       }
     } else if (isBigInt) {
-      let currentValue = toBigInt(result[0][col]);
+      // The last literal is converted only when a delta follows it.
+      let literal = result[0][col];
+      let currentValue: bigint | undefined;
 
       for (let row = 1; row < result.length; row++) {
         const raw = result[row][col];
         if (raw.startsWith('+') || (raw.startsWith('-') && raw.length > 1)) {
-          currentValue = currentValue + toBigInt(raw);
+          currentValue = (currentValue ?? toOperand(literal)) + toOperand(raw);
           // Re-emit with the 'n' marker so the value still identifies itself
           // as a BigInt once it reaches the type decoder.
           result[row][col] = `${currentValue}n`;
+          charge?.(result[row][col].length);
         } else {
-          currentValue = toBigInt(raw);
+          literal = raw;
+          currentValue = undefined;
         }
       }
     } else {
@@ -559,6 +581,7 @@ export function decodeDeltaRows(
           const delta = parseFloat(raw);
           currentValue = currentValue + delta;
           result[row][col] = String(currentValue);
+          charge?.(result[row][col].length);
         } else {
           currentValue = parseFloat(raw);
         }
@@ -572,7 +595,10 @@ export function decodeDeltaRows(
 /**
  * Decode same-as-previous (~) markers back to actual values.
  */
-export function decodeRepeatRows(rows: string[][]): string[][] {
+export function decodeRepeatRows(
+  rows: string[][],
+  charge?: (length: number) => void,
+): string[][] {
   if (rows.length < 2) return rows;
 
   const result: string[][] = new Array(rows.length);
@@ -586,9 +612,14 @@ export function decodeRepeatRows(rows: string[][]): string[][] {
     result[r] = newRow;
   }
 
-  for (let col = 0; col < (rows[0]?.length ?? 0); col++) {
-    for (let row = 1; row < result.length; row++) {
+  // Rows first, then only the cells each row has: a long first row over many
+  // short ones must not cost rows x width.
+  const width = rows[0]?.length ?? 0;
+  for (let row = 1; row < result.length; row++) {
+    const cols = Math.min(result[row].length, width);
+    for (let col = 0; col < cols; col++) {
       if (result[row][col] === '~') {
+        charge?.(result[row - 1][col]?.length ?? 0);
         result[row][col] = result[row - 1][col];
       }
     }

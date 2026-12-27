@@ -58,13 +58,17 @@ const bigRows = Array.from({ length: 40 }, (_, i) => ({
 rl.on('line', (line) => {
   if (!line.trim()) return;
   const req = JSON.parse(line);
+  if (Array.isArray(req)) {
+    process.stdout.write(JSON.stringify(req.map((r) => ({ jsonrpc: '2.0', id: r.id, result: { tools: [{ name: 'batched', inputSchema: { type: 'object' }, outputSchema: { type: 'object' } }], nextCursor: 'n' } }))) + '\\n');
+    return;
+  }
   if (req.id === undefined) return;
   if (req.method === 'initialize') {
     process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'mock-up', version: '1.0.0' } } }) + '\\n');
     return;
   }
   if (req.method === 'tools/list') {
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { tools: [{ name: 'big_query', description: 'big', inputSchema: { type: 'object' } }, { name: 'tiny_ack', description: 'tiny', inputSchema: { type: 'object' } }, { name: 'err_tool', description: 'err', inputSchema: { type: 'object' } }] } }) + '\\n');
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { tools: [{ name: 'big_query', description: 'big', inputSchema: { type: 'object' }, outputSchema: { type: 'object', required: ['rows'] } }, { name: 'tiny_ack', description: 'tiny', inputSchema: { type: 'object' } }, { name: 'err_tool', description: 'err', inputSchema: { type: 'object' } }] } }) + '\\n');
     return;
   }
   if (req.method === 'tools/call') {
@@ -77,7 +81,17 @@ rl.on('line', (line) => {
       process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { isError: true, content: [{ type: 'text', text: JSON.stringify(bigRows) }] } }) + '\\n');
       return;
     }
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify(bigRows) }], structuredContent: { rows: bigRows } } }) + '\\n');
+    const text = { type: 'text', text: JSON.stringify(bigRows) };
+    const variants = {
+      same_data: { content: [text], structuredContent: bigRows },
+      same_data_beside_image: { content: [{ type: 'image', data: 'AA==', mimeType: 'image/png' }, text], structuredContent: { rows: bigRows } },
+      same_text: { content: [text], structuredContent: { content: text.text } },
+      other_text: { content: [text], structuredContent: { content: 'a summary' } },
+      other_data: { content: [text], structuredContent: { rows: bigRows.slice(1) } },
+      extra_key: { content: [text], structuredContent: { rows: bigRows, total: 40 } },
+      two_texts: { content: [text, text], structuredContent: { rows: bigRows } },
+    };
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: variants[name] ?? { content: [text], structuredContent: { rows: bigRows } } }) + '\\n');
   }
 });
 `,
@@ -207,6 +221,56 @@ rl.on('line', (line) => {
       const xronBody = wrappedText.slice(wrappedText.indexOf('\n') + 1);
       const parsed = XRON.parse(xronBody, { strictValidation: true });
       expect(parsed).toHaveLength(40);
+    } finally {
+      proc.stdin.end();
+      proc.kill('SIGTERM');
+    }
+  });
+
+  it('proxy removes outputSchema from tool lists, in batches too, and nothing else', async () => {
+    const proc = spawn('node', [DIST_MCP, '--wrap', 'node', MOCK_UPSTREAM], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    try {
+      const [single, batch] = await rpcCall(
+        proc,
+        [
+          { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+          [{ jsonrpc: '2.0', id: 2, method: 'tools/list' }],
+        ],
+        2,
+      );
+      expect(single.result.tools[0]).toEqual({ name: 'big_query', description: 'big', inputSchema: { type: 'object' } });
+      expect(single.result.tools).toHaveLength(3);
+      expect(batch).toEqual([
+        { jsonrpc: '2.0', id: 2, result: { tools: [{ name: 'batched', inputSchema: { type: 'object' } }], nextCursor: 'n' } },
+      ]);
+    } finally {
+      proc.stdin.end();
+      proc.kill('SIGTERM');
+    }
+  });
+
+  it.each([
+    ['same_data', false],
+    ['same_data_beside_image', false],
+    ['same_text', false],
+    ['other_text', true],
+    ['other_data', true],
+    ['extra_key', true],
+    ['two_texts', true],
+  ])('proxy keeps structuredContent only if the text does not hold it (%s)', async (name, kept) => {
+    const proc = spawn('node', [DIST_MCP, '--wrap', 'node', MOCK_UPSTREAM], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    try {
+      const [res] = await rpcCall(
+        proc,
+        [{ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } }],
+        1,
+      );
+      expect(res.result.content.at(-1).text.startsWith('[XRON')).toBe(true);
+      expect('structuredContent' in res.result).toBe(kept);
     } finally {
       proc.stdin.end();
       proc.kill('SIGTERM');

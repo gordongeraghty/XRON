@@ -12,7 +12,7 @@ JSON.stringify(XRON.parse(XRON.stringify(data, { level }))) === JSON.stringify(d
 That is one property, so it is tested as one property — not as a collection of
 examples that happen to pass.
 
-Two known exceptions: `parse` drops keys named `__proto__`, `constructor` and `prototype`, and a table field that is `undefined` comes back as `null`.
+One known exception: a table field that is `undefined` comes back as `null`.
 
 ---
 
@@ -124,6 +124,16 @@ older version already wrote wrongly cannot be repaired, so encode it again from 
 
 The six seeds were chosen because they catch these faults when the fixes are removed. A pass means no
 failure in the cases this generator makes. It is not proof that none remain.
+
+### 2.5 Limits and special keys
+
+Added for 0.7.2. `tests/format/parse-limits.test.ts` checks that 64 nested levels pass and 65 fail for
+every form of nesting, that everything `stringify` accepts can be read back, and that the decoded-size
+limit counts each way a document can expand. `tests/format/special-keys.test.ts` round-trips keys named
+`__proto__`, `constructor` and `prototype` at every level.
+`tests/format/unit/substring-dict-search.test.ts` compares the faster text search with the one it replaced. `tests/format/parse-cost.test.ts` and `encode-cost.test.ts`
+read and write inputs that once took many seconds. `tests/mcp/inexact-numbers.test.ts` checks numbers that JavaScript
+cannot keep.
 
 ---
 
@@ -386,7 +396,7 @@ dictionary, delta and substring layers. `level: 'auto'` uses it automatically.
 Fixed levels 1-3 still default to `costModel: 'chars'`, so pass
 `costModel: 'tokens'` to get the same decisions at a fixed level.
 
-Measured on 0.7.0 (2026-12-24), and the same on 0.7.1, with the 500-row generator in
+Measured on 0.7.0 (2026-12-24), and the same on 0.7.1 and 0.7.2, with the 500-row generator in
 `tests/format/benchmarks/token-count.test.ts`, counted in `o200k_base`. Run
 `node scripts/token-table.mjs` to reproduce it (setup in §8):
 

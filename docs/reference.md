@@ -1,6 +1,6 @@
 # Reference
 
-Exact functions, options, flags, tool parameters and defaults for `xron-format` 0.7.1.
+Exact functions, options, flags, tool parameters and defaults for `xron-format` 0.7.2.
 
 ## Library
 
@@ -37,11 +37,13 @@ The two stream functions hold the whole value in memory. They are for convenienc
 | `deltaAnchorInterval` | `0` | With `N` above 0, every `N`th row of a delta column is written in full. Read such text with 0.7.0 or later |
 | `deltaMonotonicIntegersOnly` | `false` | Use deltas only for integer columns that never change direction. Dates are not affected |
 | `indent` | `2` | Has no effect on the output today |
-| `maxDepth` | `64` | Deeper data throws. For untrusted input, limit its size and run parse where you can stop it after a time limit. |
+| `maxDepth` | `64` | Deeper data throws, when encoding and decoding. For text from someone else, also read [Parsing untrusted input](../SECURITY.md#parsing-untrusted-input) |
 
 ### Damaged text
 
 `parse` without `strictValidation` logs a warning and returns data, which can be wrong. Pass `{ strictValidation: true }` when the text could have been cut or edited. The command `xron decompress` and the LangChain and LlamaIndex output parsers do not use strict mode. The `xron_decompress` tool does.
+
+Strict mode checks the `@C` line if there is one. It accepts XRON with no `@C` line. The `xron_decompress` tool refuses it.
 
 ### analyze and recommend
 
@@ -57,12 +59,13 @@ The two stream functions hold the whole value in memory. They are for convenienc
 
 | Input | Comes back as |
 | :--- | :--- |
-| A key named `__proto__`, `constructor` or `prototype` | Dropped by `parse`, with no error. Rename such a column before encoding |
 | An `undefined` field in a table | `null` (`JSON.stringify` would leave the key out) |
 | `Map` | `{}` |
 | A function, or a `toJSON` method | Its source text |
 | `Date` | A `Date` or its ISO text, depending on where it sits |
 | `NaN`, `Infinity` | `null` |
+
+**Long numbers in JSON text.** `JSON.parse` itself rounds a number that JavaScript cannot keep, before XRON sees it. Examples are most whole numbers above about 9 quadrillion (2^53), such as the ID `1234567890123456789`, and some decimals with more than 15 digits. In your own code, keep such IDs as text or `BigInt`, and such decimals as text. The command line, `xron_compress` and wrap mode work from JSON text, so they check for this and pass the JSON on unchanged. At levels 1, 2 and 3 they give an error.
 
 `BigInt` is kept. For other JavaScript values, pass `JSON.parse(JSON.stringify(data))` to `stringify`.
 

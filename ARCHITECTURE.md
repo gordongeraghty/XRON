@@ -437,7 +437,6 @@ The same data and options always give the same output. `parse` reads both XRON a
 
 ### What does not round-trip
 
-- Keys named `__proto__`, `constructor` and `prototype` are dropped by `parse`.
 - In a table, a field that is `undefined` comes back as `null`.
 
 ---

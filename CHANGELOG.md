@@ -1,5 +1,36 @@
 # Changelog
 
+## xron-format 0.7.2 (2026-12-28)
+
+### Security
+Update if you use the MCP server or `--wrap`, or if you decode XRON text that comes from someone else.
+- On Windows, the `file_path` check of `xron_compress` and `xron_analyze` could be passed with another spelling of a blocked file name, such as `.env::$DATA` or a short 8.3 name. The check now uses the name on disk, and refuses a named stream of a file.
+- The error for a `file_path` that is not JSON quoted the start of the file. It no longer does.
+- `maxDepth` did not apply to indented text, to JSON written over several lines, or to nesting that appears only when `@P` and `@T` are expanded. It now applies to every kind of nesting.
+- `xron_decompress` refuses a document that would decode to more than 100 million characters, and an XRON document without a valid `@C` line.
+- Crafted documents and tool replies, some of them very small, could keep `parse`, the MCP server or `--wrap` busy for a very long time, use gigabytes of memory, or stop the process. The ones we found are now refused or handled quickly, and an error in one reply no longer stops the server.
+- On Windows, `--wrap npx` could run a file named `npx.cmd` from the current folder. It no longer looks there for `npx`, `npm`, `pnpm`, `yarn` or `bunx`.
+- In strict mode, `parse` throws on a malformed or second `@C` line, on a second `@T` line for a column, and on a `@T` or `@X` column number that the table does not have.
+
+### Fixed
+- **Long numbers changed with no error** in `--wrap`, `xron_compress` and `xron compress`. For example, `1234567890123456789` came back as `1234567890123456800`. Some decimals with more than 15 digits, such as exact money amounts, changed too. JavaScript cannot keep such numbers, so replies and files that hold one are now passed on as plain JSON. Numbers written as text were never affected.
+- Columns and keys named `constructor`, `prototype` and `__proto__` were lost with no error. They are now kept.
+- Valid data with many brackets in its text, such as 70 comments holding `:(`, made `parse` throw "Maximum parsing depth exceeded".
+- `--wrap` on Windows: arguments with spaces, `&`, `%`, quotation marks and similar characters now reach `npx`, `npm`, `pnpm`, `yarn`, `bunx`, `.cmd` and `.bat` commands unchanged.
+- `--wrap`: apps that check output schemas refused compressed replies.
+- On macOS and Linux, a large last reply could be cut off when the wrapped server stopped or the app closed the connection.
+- Level 3 and `auto` were slow, and could use gigabytes of memory, on large tables with long text. In one test, 5,000 rows of 100 characters took 0.5 seconds instead of 16. Two long, nearly identical texts, or many different object shapes, were also very slow.
+- Tables of more than about 100,000 rows failed at levels 1 to 3, and came back as plain JSON from `auto`.
+- Text that holds the characters `PCNT` between two null characters could come back as `%` at level 3.
+
+### Changed
+- `parse` can now return an object with its own `__proto__` key, as `JSON.parse` does. If you deep-merge data from someone else, filter that key first.
+- `--wrap` removes `outputSchema` from the tool list, and removes `structuredContent` from a reply only when the compressed text holds the same data.
+- `--wrap` on Windows removes a single pair of quotation marks around an argument, because the 0.7.1 guide said to add one.
+- `--wrap` passes on text over 10 MB unchanged, and forwards a message exactly as it came if it has nothing to compress.
+- At levels 1, 2 and 3, `xron_compress` and `xron compress` give an error for JSON that holds a number JavaScript cannot keep. With `auto` they return the JSON.
+- Large tables with a great deal of text can compress slightly differently at level 3 and `auto`. They still decode to the same data.
+
 ## xron-format 0.7.1 (2026-12-25)
 
 ### Fixed

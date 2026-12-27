@@ -78,7 +78,7 @@ Create `packages/xron/package.json`:
     "test": "vitest run"
   },
   "dependencies": {
-    "xron-format": "^0.7.1"
+    "xron-format": "^0.7.2"
   },
   "peerDependencies": {
     "ai": ">=3.0.0"

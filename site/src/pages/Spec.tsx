@@ -11,7 +11,7 @@ export default function Spec() {
           XRON applies a deterministic multi-layer pipeline to JSON:
           schema extraction, positional rows, dictionary encoding, column templates, substring dictionaries, type compaction, delta encoding and a CRC32 checksum.
           Tables are made when the top-level value is an array of objects with the same keys in the same order.
-          Code can decode the text back to the same JSON data with <code className="text-[#ff6600]">XRON.parse</code>. Keys named <code className="text-[#ff6600]">__proto__</code>, <code className="text-[#ff6600]">constructor</code> and <code className="text-[#ff6600]">prototype</code> are dropped, and an <code className="text-[#ff6600]">undefined</code> table field comes back as <code className="text-[#ff6600]">null</code>.
+          Code can decode the text back to the same JSON data with <code className="text-[#ff6600]">XRON.parse</code>. An <code className="text-[#ff6600]">undefined</code> table field comes back as <code className="text-[#ff6600]">null</code>.
           A <code className="text-[#ff6600]">BigInt</code> is kept, and a <code className="text-[#ff6600]">Date</code> comes back as a <code className="text-[#ff6600]">Date</code> or as its ISO string, depending on where it sits.
         </p>
       </Section>
@@ -90,7 +90,7 @@ export default function Spec() {
         </table>
       </Section>
 
-      <Section title="Unified Single-Package API (xron-format v0.7.1)">
+      <Section title="Unified Single-Package API (xron-format v0.7.2)">
         <CodeBlock>{`import { XRON } from 'xron-format'
 import { XRONOutputParser } from 'xron-format/langchain'
 import { XRONDocumentCompressor } from 'xron-format/llamaindex'

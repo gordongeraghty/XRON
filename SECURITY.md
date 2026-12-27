@@ -49,14 +49,20 @@ It also covers the agent skill in `skills/xron`.
 XRON is a **non-executable** data format. Key security properties:
 
 - **No code execution**: XRON documents cannot contain or trigger executable code
-- **No prototype pollution**: the parser drops keys named `__proto__`, `constructor` and `prototype`. Data that uses those names does not round-trip.
+- **No prototype pollution**: the parser never changes a prototype. Keys named `__proto__`, `constructor` and `prototype` become ordinary properties of the result, as with `JSON.parse`. If you deep-merge data from an untrusted source, filter these keys first, as you would for JSON.
 - **No eval**: Parsing uses deterministic string operations only
-- **Bounded recursion**: Default maximum depth of 64 levels prevents stack overflow attacks
+- **Bounded recursion**: `parse` and `stringify` refuse data nested deeper than `maxDepth` (64 by default). Nesting is counted as it is decoded, so indented text and expanded text count too
 - **Circular reference detection**: `XRON.stringify` throws on circular objects rather than entering infinite loops
 
 ### Parsing untrusted input
 
-`XRON.parse` is a decompressor: a document's decoded form can be substantially larger than its encoded form (dictionary and repeat encoding make expansion factors in the hundreds achievable by construction). When parsing XRON from an untrusted source, enforce a byte limit on the encoded input before calling `parse`, and pass `strictValidation: true` so checksum and cardinality mismatches throw instead of logging a warning. The default `maxDepth` of 64 applies in both modes.
+`XRON.parse` is a decompressor: a document's decoded form can be much larger than its encoded form. A crafted document can expand thousands of times.
+
+- **Limit the size of the text** before you call `parse`. The library puts no limit on the decoded size, so also run `parse` where you can stop it. The `xron_decompress` tool accepts at most 10 MB and refuses a document that would decode to more than 100 million characters.
+- **Pass `strictValidation: true`**, so checksum and row-count mismatches throw instead of logging a warning.
+- **The checksum finds damage, not tampering.** Anyone who edits a document can write a new CRC32. `parse` also accepts a document with no `@C` line, in strict mode too. `xron_decompress` does not.
+
+The default `maxDepth` of 64 applies in both modes.
 
 ## Dependency Policy
 

@@ -1,4 +1,4 @@
-# XRON Format Specification (v0.7.1)
+# XRON Format Specification (v0.7.2)
 
 **Extensible Reduced Object Notation (XRON)** is a lossless text format for sending JSON data to language models and MCP clients. It removes repetition in nine steps and adds a checksum. In the recorded tests it cut tokens by roughly 50% on typical business records and up to 80% on wide tables with repeated values: see [BENCHMARKS.md](BENCHMARKS.md) for measured figures by data shape, and [docs/VERIFICATION.md](docs/VERIFICATION.md) for how the round trip is tested and what does not round-trip.
 
@@ -7,6 +7,8 @@
 **0.7.0 adds one opt-in encoding:** periodic literal anchors in delta columns (§2.8.1). Default output does not use it.
 
 **0.7.1 adds one escape:** a quoted column name in `@S` can hold `\n` and `\r` (§2.2). Decoders before 0.7.1 read those names wrongly without an error, and throw on a BigInt field inside a nested object. Decode with 0.7.1 or later. All other 0.7.1 output uses the 0.7.0 syntax.
+
+**0.7.2 does not change the syntax.** Its decoder keeps keys that older decoders drop (§4).
 
 ---
 
@@ -75,9 +77,9 @@ Declares the number of rows following for a specific schema.
 ### 2.7 `@C` — Integrity Checksum
 CRC32 checksum of the document's UTF-8 text with the `@C` line removed and lines joined by `\n`. It detects cut-off or changed text. Converting line endings to CRLF also causes a mismatch.
 - **Format:** `@C <8-char lowercase hex>`
-- **Position:** Immediately after the `@v` line.
-- **Verification:** On parse, if `@C` is present, the payload is re-checksummed and compared. Mismatch triggers a warning (or throws with `strictValidation: true`).
-- **Backwards compatible:** Data without `@C` parses normally.
+- **Position:** Immediately after the `@v` line. A document has at most one.
+- **Verification:** On parse, if `@C` is present, the payload is re-checksummed and compared. Mismatch triggers a warning (or throws with `strictValidation: true`). A malformed `@C` line is treated the same way.
+- **Backwards compatible:** Data without `@C` parses normally, in strict mode too. The `xron_decompress` tool refuses it.
 - **Not present** on raw JSON returned by `level: 'auto'` or on a bare top-level value.
 
 *Example:* `@C 6975b6f8`
@@ -267,12 +269,12 @@ The `tokenizer` option (`o200k_base`, `cl100k_base`, `claude`) is reserved for s
 ## 4. Complexity & Constraints
 
 - **Circular References:** XRON throws if circular objects are detected.
-- **Max Depth:** Default recursion limit is 64 levels (`maxDepth`).
+- **Max Depth:** 64 levels by default (`maxDepth`). A container that is not empty may not sit deeper. Brackets inside text do not count. In a table, counting starts inside the cell.
 - **Other data:** a value that is not a table is written inline as `[a, b]` or `{key: value}`.
-- **Reserved keys:** `parse` drops keys named `__proto__`, `constructor` and `prototype`. Data that uses them does not round-trip.
+- **Special keys:** a decoder must keep `__proto__`, `constructor` and `prototype` as ordinary keys and must not change a prototype. Decoders before 0.7.2 drop all three.
 - **`undefined`:** in a table, a field that is `undefined` comes back as `null`. `JSON.stringify` would leave the key out.
 
 ---
 
 ## 5. Security Considerations
-XRON is a data format. The parser does not run code from a document, and it drops the reserved keys above.
+XRON is a data format. The parser does not run code from a document, and it never changes a prototype (see the special keys above).

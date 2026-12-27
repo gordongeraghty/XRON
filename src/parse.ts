@@ -33,34 +33,47 @@ import { splitRow, findSchemaByName } from './pipeline/positional.js';
 import { ColumnTemplate, expandColumnTemplates } from './pipeline/column-template.js';
 import { SubstringEntry, expandSubstringRefs } from './pipeline/substring-dict.js';
 
+/** Limits and running totals for one parse call, passed down the parse functions. */
+interface ParseState {
+  maxDepth: number;
+  /** Characters of decoded text that may still be produced. */
+  remaining: number;
+  strict: boolean;
+}
+
+/** What a field costs besides its name in JSON: quotes, colon, comma and an empty value. */
+const FIELD_COST = 8;
+
+/** What a table row costs, however few or short its fields: a row is an object or array. */
+const ROW_COST = 30;
+
 /**
  * Parse an XRON string back to a JavaScript value.
  */
 export function parse(input: string, options?: XronOptions): unknown {
+  return parseWithLimit(input, options, Infinity);
+}
+
+/**
+ * `parse` with a cap on the text a document can multiply into (dictionary and
+ * substring references, column templates, repeats, deltas and field names).
+ * Internal: used by the MCP server and not exported from the package.
+ */
+export function parseWithLimit(
+  input: string,
+  options: XronOptions | undefined,
+  maxDecodedLength: number,
+): unknown {
   if (typeof input !== 'string') {
     throw new TypeError('XRON.parse expects a string input');
   }
 
   const opts = { ...DEFAULT_OPTIONS, ...options };
-
-  // Preliminary brace scan to avoid call stack limits later
-  let currentDepth = 0;
-  for (let i = 0; i < input.length; i++) {
-    const ch = input[i];
-    // Reset per line. Real nesting never spans lines in emitted XRON (strings
-    // escape their newlines, and every bracket pair opens and closes on one
-    // line), so a counter running across the whole document just accumulates
-    // drift from delimiters swallowed into dictionary values — which reported
-    // "Maximum parsing depth exceeded" on documents that parse perfectly well.
-    if (ch === '\n') {
-      currentDepth = 0;
-    } else if (ch === '{' || ch === '[' || ch === '(') {
-      currentDepth++;
-      if (currentDepth > opts.maxDepth) throw new TypeError('Maximum parsing depth exceeded');
-    } else if (ch === '}' || ch === ']' || ch === ')') {
-      currentDepth--;
-    }
-  }
+  const state: ParseState = {
+    maxDepth: opts.maxDepth,
+    remaining: maxDecodedLength,
+    strict: opts.strictValidation,
+  };
 
   const trimmed = input.trim();
   if (trimmed === '') return undefined;
@@ -85,17 +98,11 @@ export function parse(input: string, options?: XronOptions): unknown {
     // This handles the case where XRON.stringify({ level: 'auto' }) returned raw JSON
     // because the XRON output would have been larger than the JSON original.
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      // Before JSON.parse, so that deep text never reaches it.
+      checkBracketDepth(trimmed, state.maxDepth);
       try {
-        const parsed = JSON.parse(trimmed);
-        if (parsed && typeof parsed === 'object') {
-          return JSON.parse(trimmed, (k, v) => {
-            if (k === '__proto__' || k === 'constructor' || k === 'prototype') {
-              return undefined;
-            }
-            return v;
-          });
-        }
-        return parsed;
+        // Keys such as "__proto__" become ordinary own properties.
+        return JSON.parse(trimmed);
       } catch {
         // Not valid JSON — fall through to XRON key-value parser
       }
@@ -106,7 +113,7 @@ export function parse(input: string, options?: XronOptions): unknown {
       return trimmed;
     }
     // Might be a key-value object without headers
-    return parseKeyValueBlock(trimmed, 1, [], new Map());
+    return parseKeyValueBlock(trimmed, 1, [], new Map(), state, 1);
   }
 
   // Parse the XRON document.
@@ -115,8 +122,56 @@ export function parse(input: string, options?: XronOptions): unknown {
   // hash a different string and report a spurious mismatch whenever the
   // document legitimately ended in a meaningful field separator (an empty
   // trailing cell). parseDocument skips blank lines itself.
-  const doc = parseDocument(input, opts.strictValidation);
+  const doc = parseDocument(input, state);
   return doc.data;
+}
+
+/** A non-empty container at `depth` (the outermost is 1) may not pass `maxDepth`. */
+function checkDepth(depth: number, state: ParseState): void {
+  if (depth > state.maxDepth) throw new TypeError('Maximum parsing depth exceeded');
+}
+
+/** The same rule for JSON-like text: count brackets outside quoted strings. */
+function checkBracketDepth(text: string, maxDepth: number): void {
+  let depth = 0;
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '\\') i++;
+      else if (ch === '"') inQuotes = false;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === '{' || ch === '[') {
+      if (++depth > maxDepth) {
+        let j = i + 1;
+        while (/\s/.test(text[j] ?? '')) j++;
+        if (text[j] !== (ch === '{' ? '}' : ']')) {
+          throw new TypeError('Maximum parsing depth exceeded');
+        }
+      }
+    } else if (ch === '}' || ch === ']') {
+      depth--;
+    }
+  }
+}
+
+/** Count decoded characters, before the text that needs them is built. */
+function charge(state: ParseState, length: number): void {
+  state.remaining -= length;
+  if (state.remaining < 0) throw new RangeError('Maximum decoded length exceeded');
+}
+
+/**
+ * Set a property as JSON.parse would. Plain assignment to "__proto__" replaces
+ * the object's prototype, so that key is defined as an own property instead.
+ */
+function setKey(obj: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === '__proto__') {
+    Object.defineProperty(obj, key, { value, writable: true, enumerable: true, configurable: true });
+  } else {
+    obj[key] = value;
+  }
 }
 
 /**
@@ -132,7 +187,8 @@ function validationIssue(message: string, strict: boolean): void {
 /**
  * Parse a full XRON document (headers + data).
  */
-function parseDocument(input: string, strict = false): XronDocument {
+function parseDocument(input: string, state: ParseState): XronDocument {
+  const { strict } = state;
   const lines = input.split('\n');
   let lineIdx = 0;
 
@@ -146,6 +202,9 @@ function parseDocument(input: string, strict = false): XronDocument {
   // null means "no @X header present" — a document from before this header
   // existed, where the decoder must fall back to inferring delta columns.
   let deltaColumnHeader: number[] | null = null;
+  let checksumSeen = false;
+  const templateColumns = new Set<number>();
+  let secondTemplate = false; // reported once
 
   while (lineIdx < lines.length) {
     const line = lines[lineIdx].trim();
@@ -168,6 +227,14 @@ function parseDocument(input: string, strict = false): XronDocument {
         break;
       }
       case 'checksum': {
+        // Each check hashes the whole document, so there is only one.
+        if (checksumSeen) {
+          validationIssue('XRON: More than one @C line', strict);
+          // Warn once, then pass over the others.
+          while (lines[lineIdx]?.trim().startsWith('@C')) lineIdx++;
+          break;
+        }
+        checksumSeen = true;
         const expectedHex = parseChecksumHeader(line);
         if (expectedHex) {
           // Verify: rebuild the payload without the @C line, then CRC32 it
@@ -180,6 +247,8 @@ function parseDocument(input: string, strict = false): XronDocument {
               strict,
             );
           }
+        } else {
+          validationIssue('XRON: Malformed checksum line', strict);
         }
         lineIdx++;
         break;
@@ -220,7 +289,14 @@ function parseDocument(input: string, strict = false): XronDocument {
       case 'template': {
         const tmpl = parseTemplateHeader(line);
         if (tmpl) {
-          columnTemplates.push(tmpl);
+          // The encoder writes at most one template per column.
+          if (templateColumns.has(tmpl.columnIndex)) {
+            if (!secondTemplate) validationIssue(`XRON: A second @T for column ${tmpl.columnIndex}`, strict);
+            secondTemplate = true;
+          } else {
+            templateColumns.add(tmpl.columnIndex);
+            columnTemplates.push(tmpl);
+          }
         }
         lineIdx++;
         break;
@@ -249,7 +325,7 @@ function parseDocument(input: string, strict = false): XronDocument {
 
   // Phase 2: Parse data section
   const remainingLines = lines.slice(lineIdx);
-  const data = parseDataSection(remainingLines, version, schemas, schemasByName, dictionary, columnTemplates, substringDict, strict, deltaColumnHeader);
+  const data = parseDataSection(remainingLines, version, schemas, schemasByName, dictionary, state, columnTemplates, substringDict, deltaColumnHeader);
 
   return { version, schemas, dictionary, data };
 }
@@ -263,11 +339,12 @@ function parseDataSection(
   schemas: Map<string, SchemaDefinition>,
   schemasByName: Map<string, SchemaDefinition>,
   dictionary: string[],
+  state: ParseState,
   columnTemplates: ColumnTemplate[] = [],
   substringDict: string[] = [],
-  strict = false,
   deltaColumnHeader: number[] | null = null,
 ): unknown {
+  const { strict } = state;
   if (lines.length === 0) return null;
 
   let lineIdx = 0;
@@ -301,6 +378,7 @@ function parseDataSection(
     // Optimization (Bolt): Using pre-allocated arrays and imperative for-loops
     // instead of .map() to avoid callback allocation and O(N) traversal overhead.
     // Benchmark shows ~26% performance improvement for large datasets (e.g., 264ms -> 194ms for 10k rows).
+    charge(state, ROW_COST * dataRows.length);
     let cells: string[][] = new Array(dataRows.length);
     for (let i = 0; i < dataRows.length; i++) {
       cells[i] = splitRow(dataRows[i]);
@@ -308,7 +386,7 @@ function parseDataSection(
 
     // Decode repeat markers (~)
     if (version >= 3) {
-      cells = decodeRepeatRows(cells);
+      cells = decodeRepeatRows(cells, n => charge(state, n));
     }
 
     // Convert cells back to arrays of decoded values
@@ -325,11 +403,11 @@ function parseDataSection(
         // [[{a:1}]] decoded to [["{a: 1}"]], an object silently becoming a
         // string.
         if (raw.startsWith('[') && raw.endsWith(']')) {
-          newRow[j] = parseInlineBracketArray(raw, version, dictionary, schemasByName);
+          newRow[j] = parseInlineBracketArray(raw, version, dictionary, schemasByName, state, 1);
         } else if (raw.startsWith('{') && raw.endsWith('}')) {
-          newRow[j] = parseInlineBracketObject(raw, version, dictionary);
+          newRow[j] = parseInlineBracketObject(raw, version, dictionary, state, 1);
         } else {
-          newRow[j] = decodeRawValue(raw, version, dictionary);
+          newRow[j] = decodeRawValue(raw, version, dictionary, state);
         }
       }
       result[i] = newRow;
@@ -365,7 +443,7 @@ function parseDataSection(
     }
 
     // Decode rows
-    return decodeSchemaRows(dataRows, schema, version, schemas, schemasByName, dictionary, columnTemplates, substringDict, deltaColumnHeader);
+    return decodeSchemaRows(dataRows, schema, version, schemas, schemasByName, dictionary, state, columnTemplates, substringDict, deltaColumnHeader);
   }
 
   // Check for empty array/object
@@ -375,14 +453,14 @@ function parseDataSection(
   // Check for inline array: [val1, val2, ...] or [{...}, {...}]
   if (firstLine.startsWith('[')) {
     if (firstLine.endsWith(']')) {
-      return parseInlineBracketArray(firstLine, version, dictionary, schemasByName);
+      return parseInlineBracketArray(firstLine, version, dictionary, schemasByName, state, 1);
     }
-    return parseInlineArray(lines.slice(lineIdx), version, schemas, schemasByName, dictionary);
+    return parseInlineArray(lines.slice(lineIdx), version, schemas, schemasByName, dictionary, state, 1);
   }
 
   // Check for inline object: {key: val, key: val}
   if (firstLine.startsWith('{') && firstLine.endsWith('}')) {
-    return parseInlineBracketObject(firstLine, version, dictionary);
+    return parseInlineBracketObject(firstLine, version, dictionary, state, 1);
   }
 
   // Check for schema reference: SchemaName(val1, val2)
@@ -391,7 +469,7 @@ function parseDataSection(
     const schemaName = schemaRefMatch[1];
     const schema = schemasByName.get(schemaName);
     if (schema) {
-      return decodeSchemaInstance(schemaRefMatch[2], schema, version, schemas, schemasByName, dictionary);
+      return decodeSchemaInstance(schemaRefMatch[2], schema, version, schemas, schemasByName, dictionary, state, 1);
     }
   }
 
@@ -401,6 +479,8 @@ function parseDataSection(
     version,
     dictionary,
     schemasByName,
+    state,
+    1,
   );
 }
 
@@ -414,10 +494,33 @@ function decodeSchemaRows(
   schemas: Map<string, SchemaDefinition>,
   schemasByName: Map<string, SchemaDefinition>,
   dictionary: string[],
+  state: ParseState,
   columnTemplates: ColumnTemplate[] = [],
   substringDict: string[] = [],
   deltaColumnHeader: number[] | null = null,
 ): unknown[] {
+  const chargeText = (n: number) => charge(state, n);
+
+  // A column index from a header must name a column of this schema. A huge one
+  // would otherwise make every row that long.
+  const reported = new Set<string>(); // once for each kind of header
+  const isColumn = (header: string, col: number): boolean => {
+    if (col >= 0 && col < schema.fields.length) return true;
+    if (reported.has(header)) return false;
+    reported.add(header);
+    validationIssue(
+      `XRON: ${header} names column ${col}, but schema ${schema.name} has ${schema.fields.length}`,
+      state.strict,
+    );
+    return false;
+  };
+
+  // Every object built below carries every field name. Charged for all rows at
+  // once, before templates and repeats can make rows as wide as the schema.
+  let keyLength = 0;
+  for (const field of schema.fields) keyLength += field.length + FIELD_COST;
+  charge(state, (keyLength + ROW_COST) * rows.length);
+
   // Split each row into cells
   // Optimization (Bolt): Using pre-allocated arrays and imperative for-loops
   // instead of .map() to avoid callback allocation overhead.
@@ -433,24 +536,27 @@ function decodeSchemaRows(
     for (let i = 0; i < substringDict.length; i++) {
       entries[i] = { value: substringDict[i], index: i, frequency: 0 };
     }
-    cells = expandSubstringRefs(cells, entries);
+    cells = expandSubstringRefs(cells, entries, chargeText);
   }
 
   // Layer A: Expand column templates
   if (columnTemplates.length > 0) {
-    cells = expandColumnTemplates(cells, columnTemplates);
+    const templates = columnTemplates.filter(t => isColumn('@T', t.columnIndex));
+    cells = expandColumnTemplates(cells, templates, chargeText);
   }
 
   // Level 3: Decode repeat markers (~) first, then deltas
   if (version >= 3) {
-    cells = decodeRepeatRows(cells);
+    cells = decodeRepeatRows(cells, chargeText);
 
     const deltaColumns = new Set<number>();
     const temporalColumns = new Set<number>();
 
     if (deltaColumnHeader !== null) {
       // Authoritative: the encoder recorded which columns it delta-encoded.
-      for (const col of deltaColumnHeader) deltaColumns.add(col);
+      for (const col of deltaColumnHeader) {
+        if (isColumn('@X', col)) deltaColumns.add(col);
+      }
       for (const col of deltaColumns) {
         if (cells.length > 1 && cells[1][col]?.endsWith('s')) temporalColumns.add(col);
       }
@@ -460,15 +566,20 @@ function decodeSchemaRows(
       // from a literal negative number, which is the bug @X exists to remove —
       // but for an old document the information was never recorded, so it
       // cannot be recovered here.
-      for (let col = 0; col < (cells[0]?.length ?? 0); col++) {
-        for (let row = 1; row < cells.length; row++) {
+      // Only the cells each row has (rows may be shorter than the first). The
+      // first matching row of a column decides whether it is temporal.
+      const width = cells[0]?.length ?? 0;
+      for (let row = 1; row < cells.length; row++) {
+        const cols = Math.min(cells[row].length, width);
+        for (let col = 0; col < cols; col++) {
+          if (deltaColumns.has(col)) continue;
           const val = cells[row][col];
-          if (val.startsWith('+') || (val.startsWith('-') && val.length > 1 && /^\-\d/.test(val))) {
+          // A repeat marker under a shorter row leaves the cell undefined.
+          if (val?.startsWith('+') || (val?.startsWith('-') && val.length > 1 && /^\-\d/.test(val))) {
             deltaColumns.add(col);
             if (val.endsWith('s')) {
               temporalColumns.add(col);
             }
-            break;
           }
         }
       }
@@ -485,6 +596,7 @@ function decodeSchemaRows(
         deltaColumns,
         bigintColumns.size > 0 ? bigintColumns : undefined,
         temporalColumns.size > 0 ? temporalColumns : undefined,
+        chargeText,
       );
     }
   }
@@ -495,10 +607,6 @@ function decodeSchemaRows(
     const obj: Record<string, unknown> = {};
     for (let i = 0; i < schema.fields.length; i++) {
       const field = schema.fields[i];
-      // Prevent prototype pollution via special keys
-      if (field === '__proto__' || field === 'constructor' || field === 'prototype') {
-        continue;
-      }
       const raw = i < row.length ? row[i].trim() : '';
 
       // Check for nested schema reference
@@ -506,9 +614,10 @@ function decodeSchemaRows(
       if (nestedMatch) {
         const nestedSchema = schemasByName.get(nestedMatch[1]);
         if (nestedSchema) {
-          obj[field] = decodeSchemaInstance(
-            nestedMatch[2], nestedSchema, version, schemas, schemasByName, dictionary
-          );
+          // In a table cell the first bracket is level 1.
+          setKey(obj, field, decodeSchemaInstance(
+            nestedMatch[2], nestedSchema, version, schemas, schemasByName, dictionary, state, 1
+          ));
           continue;
         }
       }
@@ -516,20 +625,20 @@ function decodeSchemaRows(
       // BigInt: intercept before type-decoding to preserve full precision
       const fieldType = schema.fieldTypes.get(i);
       if (fieldType === 'bigint') {
-        obj[field] = (raw === '' || raw === '-' || raw === 'null')
+        setKey(obj, field, (raw === '' || raw === '-' || raw === 'null')
           ? null
-          : BigInt(raw.endsWith('n') ? raw.slice(0, -1) : raw);
+          : BigInt(raw.endsWith('n') ? raw.slice(0, -1) : raw));
         continue;
       }
 
       // Check for inline array [val, val, ...] or object {key: val, ...}
       let decoded: unknown;
       if (raw.startsWith('[') && raw.endsWith(']')) {
-        decoded = parseInlineBracketArray(raw, version, dictionary, schemasByName);
+        decoded = parseInlineBracketArray(raw, version, dictionary, schemasByName, state, 1);
       } else if (raw.startsWith('{') && raw.endsWith('}')) {
-        decoded = parseInlineBracketObject(raw, version, dictionary);
+        decoded = parseInlineBracketObject(raw, version, dictionary, state, 1);
       } else {
-        decoded = decodeRawValue(raw, version, dictionary);
+        decoded = decodeRawValue(raw, version, dictionary, state);
       }
 
       // Apply field type hints for lossless boolean round-tripping
@@ -539,7 +648,7 @@ function decodeSchemaRows(
         decoded = new Date(expandDate(decoded));
       }
 
-      obj[field] = decoded;
+      setKey(obj, field, decoded);
     }
     items.push(obj);
   }
@@ -557,16 +666,16 @@ function decodeSchemaInstance(
   schemas: Map<string, SchemaDefinition>,
   schemasByName: Map<string, SchemaDefinition>,
   dictionary: string[],
+  state: ParseState,
+  depth: number,
 ): Record<string, unknown> {
+  checkDepth(depth, state);
+  for (const field of schema.fields) charge(state, field.length + FIELD_COST);
   const values = splitRow(argsStr);
   const obj: Record<string, unknown> = {};
 
   for (let i = 0; i < schema.fields.length; i++) {
     const field = schema.fields[i];
-    // Prevent prototype pollution via special keys
-    if (field === '__proto__' || field === 'constructor' || field === 'prototype') {
-      continue;
-    }
     const raw = i < values.length ? values[i].trim() : '';
 
     // Check for nested schema reference
@@ -574,9 +683,9 @@ function decodeSchemaInstance(
     if (nestedMatch) {
       const nestedSchema = schemasByName.get(nestedMatch[1]);
       if (nestedSchema) {
-        obj[field] = decodeSchemaInstance(
-          nestedMatch[2], nestedSchema, version, schemas, schemasByName, dictionary
-        );
+        setKey(obj, field, decodeSchemaInstance(
+          nestedMatch[2], nestedSchema, version, schemas, schemasByName, dictionary, state, depth + 1
+        ));
         continue;
       }
     }
@@ -584,20 +693,20 @@ function decodeSchemaInstance(
     // BigInt: intercept before type-decoding to preserve full precision
     const fieldType = schema.fieldTypes.get(i);
     if (fieldType === 'bigint') {
-      obj[field] = (raw === '' || raw === '-' || raw === 'null')
+      setKey(obj, field, (raw === '' || raw === '-' || raw === 'null')
         ? null
-        : BigInt(raw.endsWith('n') ? raw.slice(0, -1) : raw);
+        : BigInt(raw.endsWith('n') ? raw.slice(0, -1) : raw));
       continue;
     }
 
     // Check for inline array/object
     let decoded: unknown;
     if (raw.startsWith('[') && raw.endsWith(']')) {
-      decoded = parseInlineBracketArray(raw, version, dictionary, schemasByName);
+      decoded = parseInlineBracketArray(raw, version, dictionary, schemasByName, state, depth + 1);
     } else if (raw.startsWith('{') && raw.endsWith('}')) {
-      decoded = parseInlineBracketObject(raw, version, dictionary);
+      decoded = parseInlineBracketObject(raw, version, dictionary, state, depth + 1);
     } else {
-      decoded = decodeRawValue(raw, version, dictionary);
+      decoded = decodeRawValue(raw, version, dictionary, state);
     }
 
     // Apply field type hints for lossless boolean round-tripping
@@ -607,7 +716,7 @@ function decodeSchemaInstance(
       decoded = new Date(expandDate(decoded));
     }
 
-    obj[field] = decoded;
+    setKey(obj, field, decoded);
   }
 
   return obj;
@@ -621,13 +730,17 @@ function decodeRawValue(
   raw: string,
   version: XronLevel,
   dictionary: string[],
+  state: ParseState,
 ): unknown {
   if (raw === '') return '';
 
   // Dictionary reference ($N)
   if (isDictRef(raw)) {
     const resolved = resolveDictRef(raw, dictionary);
-    if (resolved !== null) return resolved;
+    if (resolved !== null) {
+      charge(state, resolved.length);
+      return resolved;
+    }
   }
 
   // Type-aware decoding
@@ -643,6 +756,8 @@ function parseInlineArray(
   schemas: Map<string, SchemaDefinition>,
   schemasByName: Map<string, SchemaDefinition>,
   dictionary: string[],
+  state: ParseState,
+  depth: number,
 ): unknown[] {
   const items: any[] = [];
 
@@ -650,6 +765,7 @@ function parseInlineArray(
     const line = lines[i].trim();
     if (line === ']') break;
     if (line === '') continue;
+    checkDepth(depth, state);
 
     // Check for schema reference
     const schemaRefMatch = line.match(/^([A-Z][A-Za-z0-9]*)\((.+)\)$/s);
@@ -657,13 +773,13 @@ function parseInlineArray(
       const schema = schemasByName.get(schemaRefMatch[1]);
       if (schema) {
         items.push(decodeSchemaInstance(
-          schemaRefMatch[2], schema, version, schemas, schemasByName, dictionary
+          schemaRefMatch[2], schema, version, schemas, schemasByName, dictionary, state, depth + 1
         ));
         continue;
       }
     }
 
-    items.push(decodeRawValue(line, version, dictionary));
+    items.push(decodeRawValue(line, version, dictionary, state));
   }
 
   return items;
@@ -677,6 +793,8 @@ function parseKeyValueBlock(
   version: XronLevel,
   dictionary: string[],
   schemasByName: Map<string, SchemaDefinition>,
+  state: ParseState,
+  depth: number,
 ): unknown {
   const lines = input.split('\n');
   const result: Record<string, any> = {};
@@ -687,52 +805,54 @@ function parseKeyValueBlock(
 
     const [keyPart, valuePartRaw] = splitKeyValue(line);
     if (!keyPart) continue;
+    checkDepth(depth, state);
 
     const key = unescapeValue(keyPart.trim());
     const valuePart = valuePartRaw.trim();
 
-    // Prevent prototype pollution via special keys
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
-      continue;
-    }
-
     if (valuePart === '') {
       // Value is on next indented lines — collect nested block
+      // Blank lines belong to the block but are not collected: at every level
+      // of nesting they would be copied again.
       const nestedLines: string[] = [];
       const baseIndent = getIndent(line);
       let j = i + 1;
       while (j < lines.length) {
-        const nextIndent = getIndent(lines[j]);
-        if (lines[j].trim() === '' || nextIndent > baseIndent) {
+        if (lines[j].trim() !== '') {
+          if (getIndent(lines[j]) <= baseIndent) break;
           nestedLines.push(lines[j]);
-          j++;
-        } else {
-          break;
         }
+        j++;
       }
+      const hasBlock = j > i + 1;
+      const trimmedFirst = lines[i + 1]?.trim() ?? '';
       i = j - 1;
 
-      if (nestedLines.length > 0) {
-        const nestedStr = nestedLines.map(l => l).join('\n');
-        const trimmedFirst = nestedLines[0]?.trim() ?? '';
+      if (hasBlock) {
+        const nestedStr = nestedLines.join('\n');
         if (trimmedFirst === '[') {
-          result[key] = parseInlineArray(
+          setKey(result, key, parseInlineArray(
             nestedLines.map(l => l.trim()),
             version,
             new Map(),
             schemasByName,
             dictionary,
-          );
+            state,
+            depth + 1,
+          ));
         } else {
-          result[key] = parseKeyValueBlock(nestedStr, version, dictionary, schemasByName);
+          setKey(result, key, parseKeyValueBlock(
+            nestedStr, version, dictionary, schemasByName, state, depth + 1,
+          ));
         }
       }
     } else if (valuePart.startsWith('[') && valuePart.endsWith(']')) {
       // Inline array: [val1, val2, val3]
       const inner = valuePart.slice(1, -1);
-      result[key] = splitTopLevel(inner).map(v => decodeRawValue(v.trim(), version, dictionary));
+      if (inner.trim() !== '') checkDepth(depth + 1, state);
+      setKey(result, key, splitTopLevel(inner).map(v => decodeRawValue(v.trim(), version, dictionary, state)));
     } else {
-      result[key] = decodeRawValue(valuePart, version, dictionary);
+      setKey(result, key, decodeRawValue(valuePart, version, dictionary, state));
     }
   }
 
@@ -755,21 +875,24 @@ function parseInlineBracketArray(
   version: XronLevel,
   dictionary: string[],
   schemasByName: Map<string, SchemaDefinition>,
+  state: ParseState,
+  depth: number,
 ): unknown[] {
   const inner = line.slice(1, -1).trim();
   if (inner === '') return [];
+  checkDepth(depth, state);
 
   // Split top-level items (respecting braces and brackets depth)
   const items = splitTopLevel(inner);
   return items.map(item => {
     const trimmed = item.trim();
     if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-      return parseInlineBracketObject(trimmed, version, dictionary);
+      return parseInlineBracketObject(trimmed, version, dictionary, state, depth + 1);
     }
     if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-      return parseInlineBracketArray(trimmed, version, dictionary, schemasByName);
+      return parseInlineBracketArray(trimmed, version, dictionary, schemasByName, state, depth + 1);
     }
-    return decodeRawValue(trimmed, version, dictionary);
+    return decodeRawValue(trimmed, version, dictionary, state);
   });
 }
 
@@ -780,9 +903,12 @@ function parseInlineBracketObject(
   line: string,
   version: XronLevel,
   dictionary: string[],
+  state: ParseState,
+  depth: number,
 ): Record<string, unknown> {
   const inner = line.slice(1, -1).trim();
   if (inner === '') return {};
+  checkDepth(depth, state);
 
   const obj: Record<string, unknown> = {};
   const pairs = splitTopLevel(inner);
@@ -793,17 +919,12 @@ function parseInlineBracketObject(
     const key = unescapeValue(keyPart.trim());
     const rawVal = rawValPart.trim();
 
-    // Prevent prototype pollution via special keys
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
-      continue;
-    }
-
     if (rawVal.startsWith('{') && rawVal.endsWith('}')) {
-      obj[key] = parseInlineBracketObject(rawVal, version, dictionary);
+      setKey(obj, key, parseInlineBracketObject(rawVal, version, dictionary, state, depth + 1));
     } else if (rawVal.startsWith('[') && rawVal.endsWith(']')) {
-      obj[key] = parseInlineBracketArray(rawVal, version, dictionary, new Map());
+      setKey(obj, key, parseInlineBracketArray(rawVal, version, dictionary, new Map(), state, depth + 1));
     } else {
-      obj[key] = decodeRawValue(rawVal, version, dictionary);
+      setKey(obj, key, decodeRawValue(rawVal, version, dictionary, state));
     }
   }
 
@@ -815,39 +936,35 @@ function parseInlineBracketObject(
  */
 function splitTopLevel(input: string): string[] {
   const parts: string[] = [];
-  let current = '';
+  let start = 0;
   let depth = 0;
   let inQuotes = false;
 
   let isEscaped = false;
 
+  // Parts are sliced, not built up: nested values are split once per level.
   for (let i = 0; i < input.length; i++) {
     const ch = input[i];
     
     if (ch === '\\' && !isEscaped) {
       isEscaped = true;
-      current += ch;
       continue;
     }
 
     if (ch === '"' && !isEscaped) {
       inQuotes = !inQuotes;
-      current += ch;
     } else if (!inQuotes && (ch === '{' || ch === '[' || ch === '(')) {
       depth++;
-      current += ch;
     } else if (!inQuotes && (ch === '}' || ch === ']' || ch === ')')) {
       depth--;
-      current += ch;
     } else if (ch === ',' && !inQuotes && depth === 0) {
-      parts.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
+      parts.push(input.slice(start, i).trim());
+      start = i + 1;
     }
     isEscaped = false;
   }
-  if (current.trim()) parts.push(current.trim());
+  const last = input.slice(start).trim();
+  if (last) parts.push(last);
   return parts;
 }
 

@@ -77,7 +77,7 @@ One measured case: a 120-row tool reply used 68.5% fewer tokens than pretty JSON
 | First setup in an MCP app | [Quick start](docs/quick-start.md) | `doctor` passes and your agent lists three `xron` tools |
 | Shrinking the replies of another MCP server | [MCP guide](docs/mcp-guide.md) | A large reply starts with `[XRON lossless table` |
 | Using it in your own code | [Reference](docs/reference.md) and [Integrations](docs/integrations.md) | `parse` with `strictValidation: true` returns your data |
-| Upgrading from an older version | [Upgrading](docs/upgrading.md) | `npm ls xron-format` shows 0.7.1 or newer |
+| Upgrading from an older version | [Upgrading](docs/upgrading.md) | `npm ls xron-format` shows 0.7.2 or newer |
 | Something is not working | [Troubleshooting](docs/troubleshooting.md) | The check for your symptom passes |
 
 ## How XRON works
@@ -121,7 +121,7 @@ becomes this with `XRON.stringify(data, { level: 'auto' })` (the cells are separ
 
 ## 30-second setup
 
-Every option below uses the same package, `xron-format` v0.7.1.
+Every option below uses the same package, `xron-format` v0.7.2.
 
 | MCP app | Add XRON with |
 | :--- | :--- |
@@ -196,7 +196,7 @@ npx -y xron-format@latest analyze data.json
 
 Lossless means that **code** can decode XRON back to the same JSON data. It does not mean that a model answers as well from XRON as from JSON, so test with your own model. In delta columns a model has to add values up from earlier rows.
 
-Some values are not JSON data, and a few key names are dropped. Read [what does not round-trip](docs/reference.md#what-does-not-round-trip). Always pass `strictValidation: true` to `parse` if a damaged document should throw rather than warn.
+Some values are not JSON data. Read [what does not round-trip](docs/reference.md#what-does-not-round-trip). Always pass `strictValidation: true` to `parse` if a damaged document should throw rather than warn.
 
 ## Safety and privacy
 

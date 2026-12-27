@@ -372,9 +372,12 @@ export function formatDeltaColumnsHeader(columnIndices: number[]): string {
 
 /** Parse a delta-columns header: "@X: 0, 2" → [0, 2], "@X:" → [] */
 export function parseDeltaColumnsHeader(line: string): number[] | null {
-  const match = line.match(/^@X\s*:\s*(.*)$/);
+  // Trimmed afterwards: "\s*(.*)$" takes quadratic time when the match fails.
+  const match = line.match(/^@X\s*:(.*)$/s);
   if (!match) return null;
   const inner = match[1].trim();
+  // A line break of any kind inside the list makes the line unreadable.
+  if (/[\r\n\u2028\u2029]/.test(inner)) return null;
   if (inner === '') return [];
   return inner
     .split(',')

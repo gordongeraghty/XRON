@@ -54,12 +54,15 @@ export function extractSchemas(data: any): Map<string, SchemaDefinition> {
   // relied on, relabelling every row with the wrong field names. Names are
   // made unique here so the wire form is unambiguous.
   const usedFullNames = new Set<string>();
+  // Where to go on looking for a free number for each name
+  const nextNumber = new Map<string, number>();
   for (const [sig, info] of sorted) {
     const name = nameGen.next();
     let fullName = guessFullName(info.samplePath, info.keys);
     if (usedFullNames.has(fullName)) {
-      let n = 2;
+      let n = nextNumber.get(fullName) ?? 2;
       while (usedFullNames.has(`${fullName}${n}`)) n++;
+      nextNumber.set(fullName, n + 1);
       fullName = `${fullName}${n}`;
     }
     usedFullNames.add(fullName);
@@ -74,11 +77,16 @@ export function extractSchemas(data: any): Map<string, SchemaDefinition> {
     });
   }
 
+  // One walk over the data for both phases below, not one for each schema
+  const instances = new Map<string, any[]>();
+  for (const sig of schemas.keys()) instances.set(sig, []);
+  if (schemas.size > 0) collectInstances(data, instances);
+
   // Phase 5: Detect nested schema relationships
-  resolveNestedSchemas(data, schemas);
+  resolveNestedSchemas(instances, schemas);
 
   // Phase 6: Detect field types for lossless round-tripping
-  detectFieldTypes(data, schemas);
+  detectFieldTypes(instances, schemas);
 
   return schemas;
 }
@@ -129,9 +137,10 @@ function collectShapes(
     }
   }
 
-  // Recurse into values
+  // Recurse into values. A name is guessed from the last key only, and a very
+  // long key would be kept once for each shape under it.
   for (const key of keys) {
-    collectShapes(value[key], shapes, `${path}.${key}`, seenSet);
+    collectShapes(value[key], shapes, key.length > 64 ? '' : `.${key}`, seenSet);
   }
 }
 
@@ -140,11 +149,11 @@ function collectShapes(
  * Used for lossless boolean round-tripping (1/0 → true/false at Level 2+).
  */
 function detectFieldTypes(
-  data: any,
+  found: Map<string, any[]>,
   schemas: Map<string, SchemaDefinition>,
 ): void {
   for (const [, schema] of schemas) {
-    const instances = findInstances(data, schema.signature);
+    const instances = found.get(schema.signature)!;
     if (instances.length === 0) continue;
 
     for (let fieldIdx = 0; fieldIdx < schema.fields.length; fieldIdx++) {
@@ -234,7 +243,7 @@ function capitalize(s: string): string {
  * matching another schema, establishing nesting relationships.
  */
 function resolveNestedSchemas(
-  data: any,
+  found: Map<string, any[]>,
   schemas: Map<string, SchemaDefinition>,
 ): void {
   // Build reverse lookup: signature → schema name
@@ -245,7 +254,7 @@ function resolveNestedSchemas(
 
   // For each schema, check if any field values consistently match another schema
   for (const [, schema] of schemas) {
-    const instances = findInstances(data, schema.signature);
+    const instances = found.get(schema.signature)!;
     if (instances.length === 0) continue;
 
     for (let fieldIdx = 0; fieldIdx < schema.fields.length; fieldIdx++) {
@@ -289,20 +298,14 @@ function resolveNestedSchemas(
 }
 
 /**
- * Find all object instances in data that match a given signature.
+ * Add every object in data to the list for its signature, where there is one.
  */
-function findInstances(data: any, signature: string): any[] {
-  const instances: any[] = [];
-  collectInstances(data, signature, instances);
-  return instances;
-}
-
-function collectInstances(value: any, signature: string, results: any[]): void {
+function collectInstances(value: any, results: Map<string, any[]>): void {
   if (value === null || value === undefined) return;
 
   if (Array.isArray(value)) {
     for (const item of value) {
-      collectInstances(item, signature, results);
+      collectInstances(item, results);
     }
     return;
   }
@@ -312,13 +315,10 @@ function collectInstances(value: any, signature: string, results: any[]): void {
     if (keys.length >= 1) {
       // Copy before sorting: `keys` drives the traversal below, and reordering
       // it changes the order instances are collected in — i.e. the row order.
-      const sig = JSON.stringify(keys);
-      if (sig === signature) {
-        results.push(value);
-      }
+      results.get(JSON.stringify(keys))?.push(value);
     }
     for (const key of keys) {
-      collectInstances(value[key], signature, results);
+      collectInstances(value[key], results);
     }
   }
 }

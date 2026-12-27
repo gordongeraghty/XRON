@@ -213,8 +213,6 @@ export default function McpConfig() {
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400">
             Skips <code className="font-mono">isError: true</code> and payloads below {minSize} B automatically.
-            {mode === 'wrap' && preset === 'filesystem' &&
-              ' Note: this server declares output schemas, so clients that check them reject compressed replies. Use Standalone mode with file_path for it.'}
           </p>
         </div>
       </div>
