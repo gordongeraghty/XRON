@@ -1,6 +1,6 @@
 # Changelog
 
-## xron-format 0.7.2 (2026-12-27)
+## xron-format 0.7.2 (2026-12-28)
 
 ### Security
 Update if you use the MCP server or `--wrap`, or if you decode XRON text that comes from someone else.
