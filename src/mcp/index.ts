@@ -52,6 +52,7 @@ function startStandaloneServer(): void {
   readNewlineLines(
     process.stdin,
     (line) => {
+    let replyId: JsonRpcRequest['id'] = null;
     const task = (async () => {
       const trimmed = line.trim();
       if (!trimmed) return;
@@ -76,6 +77,7 @@ function startStandaloneServer(): void {
       }
 
       const { id, method, params } = req;
+      replyId = id ?? null;
 
       // Notifications (no id) require no response
       if (id === undefined) {
@@ -132,7 +134,15 @@ function startStandaloneServer(): void {
         id,
         error: { code: -32601, message: `Method not found: ${method ?? 'unknown'}` },
       });
-    })();
+    })().catch((err: unknown) => {
+      // A reply too large or too deep to write must not end the server.
+      const error = { code: -32603, message: `Internal error: ${err instanceof Error ? err.message : String(err)}` };
+      try {
+        sendJsonRpc({ id: replyId, error });
+      } catch {
+        sendJsonRpc({ id: null, error }); // the id itself cannot be written
+      }
+    });
 
     inFlight.add(task);
     void task.finally(() => inFlight.delete(task));

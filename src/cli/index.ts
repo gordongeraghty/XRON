@@ -13,6 +13,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { XRON, XronLevelOrAuto } from '../index.js';
+import { holdsInexactNumber, INEXACT_NUMBER_MESSAGE } from '../utils/json-numbers.js';
 
 function getCliVersion(): string {
   try {
@@ -264,6 +265,11 @@ async function compress(
     data = JSON.parse(raw);
   } catch {
     die(`Failed to parse JSON from ${file ?? 'stdin'}`);
+  }
+  if (holdsInexactNumber(raw)) {
+    if (level !== 'auto') die(INEXACT_NUMBER_MESSAGE);
+    emit(raw, output);
+    return;
   }
   const compressed = XRON.stringify(data, { level, minCompressSize: minSize });
   emit(compressed, output);

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { XRON, XronLevelOrAuto } from '../index.js';
 import { parseWithLimit } from '../parse.js';
 import { parseChecksumHeader } from '../format/header.js';
+import { holdsInexactNumber, INEXACT_NUMBER_MESSAGE } from '../utils/json-numbers.js';
 
 export const SERVER_NAME = 'xron-format';
 export const SERVER_VERSION = (() => {
@@ -186,6 +187,10 @@ export function resolveWorkspaceSafePath(filePath: string): string {
   if (targetRel === '..' || targetRel.startsWith('..' + path.sep) || path.isAbsolute(targetRel)) {
     throw new Error('Access denied: symlink resolves outside the current workspace');
   }
+  // "file.json:name" reads a hidden second content of the file.
+  if (process.platform === 'win32' && targetRel.includes(':')) {
+    throw new Error('Access denied: file_path names a stream (a named stream of a file is blocked)');
+  }
   if (isSensitiveFileName(targetReal)) {
     throw new Error(`Access denied: reading sensitive file '${path.basename(targetReal)}' is blocked`);
   }
@@ -317,6 +322,7 @@ export function compressToolContentItems(
     }
     try {
       const parsed = JSON.parse(trimmed);
+      if (holdsInexactNumber(trimmed)) return item;
       const compressed = XRON.stringify(parsed, { level: 'auto', minCompressSize });
       // Never prepend FORMAT_HINT if auto fell back to raw JSON or if hint wipes out byte savings
       if (!compressed.startsWith('@v')) return item;
@@ -379,6 +385,10 @@ export async function handleStandaloneToolCall(
       const minCompressSize =
         typeof args.min_compress_size === 'number' ? args.min_compress_size : 150;
 
+      if (holdsInexactNumber(raw)) {
+        if (level !== 'auto') throw new Error(INEXACT_NUMBER_MESSAGE);
+        return { content: [{ type: 'text', text: raw }] };
+      }
       const compressed = XRON.stringify(parsed, { level, minCompressSize });
       const origBytes = Buffer.byteLength(raw, 'utf8');
       const outBytes = Buffer.byteLength(compressed, 'utf8');
@@ -415,14 +425,12 @@ export async function handleStandaloneToolCall(
       assertVerifiable(stripped);
       const parsed = parseWithLimit(stripped, { strictValidation: true }, MAX_DECODED_LENGTH);
       const pretty = args.pretty === true;
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(parsed, null, pretty ? 2 : undefined),
-          },
-        ],
-      };
+      const text = JSON.stringify(parsed, null, pretty ? 2 : undefined);
+      // Escapes and indentation can make the text far longer than what was decoded.
+      if (text.length > MAX_DECODED_LENGTH) {
+        throw new RangeError('Maximum decoded length exceeded');
+      }
+      return { content: [{ type: 'text', text }] };
     }
 
     if (name === 'xron_analyze') {
