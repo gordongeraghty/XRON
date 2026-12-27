@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 
 type HostId = 'antigravity' | 'claude-code' | 'cursor' | 'vscode' | 'windsurf' | 'codex' | 'opencode'
 type ModeId = 'standalone' | 'wrap'
-type UpstreamPreset = 'bigquery' | 'postgres' | 'sqlite' | 'custom'
+type UpstreamPreset = 'bigquery' | 'everything' | 'filesystem' | 'custom'
 
 const HOST_LABELS: Record<HostId, string> = {
   antigravity: 'Antigravity',
@@ -15,19 +15,19 @@ const HOST_LABELS: Record<HostId, string> = {
 }
 
 const HOST_PATHS: Record<HostId, string> = {
-  antigravity: 'mcp_config.json (or plugin.json)',
+  antigravity: '~/.gemini/config/mcp_config.json (workspace: .agents/mcp_config.json)',
   'claude-code': '.mcp.json (or claude mcp add)',
-  cursor: '~/.cursor/mcp.json',
-  vscode: '.vscode/mcp.json',
-  windsurf: '~/.codeium/windsurf/mcp_config.json',
-  codex: '~/.codex/config.toml',
-  opencode: 'opencode.jsonc',
+  cursor: '~/.cursor/mcp.json (project: .cursor/mcp.json)',
+  vscode: '.mcp.json (workspace) or ~/.copilot/mcp-config.json',
+  windsurf: '~/.config/devin/mcp_config.json (Windows: %APPDATA%\\devin\\mcp_config.json)',
+  codex: '~/.codex/config.toml (project: .codex/config.toml)',
+  opencode: 'opencode.jsonc or ~/.config/opencode/opencode.jsonc (V2)',
 }
 
 const UPSTREAM_PRESETS: Record<UpstreamPreset, { label: string; cmd: string[] }> = {
-  bigquery: { label: 'BigQuery MCP', cmd: ['npx', '-y', '@ergut/mcp-bigquery-server'] },
-  postgres: { label: 'Postgres MCP', cmd: ['npx', '-y', '@modelcontextprotocol/server-postgres', 'postgresql://localhost/db'] },
-  sqlite: { label: 'SQLite MCP', cmd: ['npx', '-y', '@modelcontextprotocol/server-sqlite', '--db-path', './data.db'] },
+  bigquery: { label: 'BigQuery MCP', cmd: ['npx', '-y', '@ergut/mcp-bigquery-server', '--project-id', 'your-project-id'] },
+  everything: { label: 'Everything (demo)', cmd: ['npx', '-y', '@modelcontextprotocol/server-everything'] },
+  filesystem: { label: 'Filesystem MCP', cmd: ['npx', '-y', '@modelcontextprotocol/server-filesystem', './data'] },
   custom: { label: 'Custom stdio server', cmd: ['node', './my-mcp-server.js'] },
 }
 
@@ -50,7 +50,7 @@ export default function McpConfig() {
 
   const snippet = useMemo(() => {
     if (host === 'codex') {
-      const quoted = mcpArgs.map(a => `"${a}"`).join(', ')
+      const quoted = mcpArgs.map(a => JSON.stringify(a)).join(', ')
       return `[mcp_servers.${serverName}]\ncommand = "npx"\nargs = [${quoted}]`
     }
     if (host === 'opencode') {
@@ -58,11 +58,11 @@ export default function McpConfig() {
         {
           $schema: 'https://opencode.ai/config.json',
           mcp: {
-            [serverName]: {
-              type: 'local',
-              command: ['npx', ...mcpArgs],
-              enabled: true,
-              environment: {},
+            servers: {
+              [serverName]: {
+                type: 'local',
+                command: ['npx', ...mcpArgs],
+              },
             },
           },
         },
@@ -83,6 +83,7 @@ export default function McpConfig() {
       {
         mcpServers: {
           [serverName]: {
+            ...(host === 'vscode' ? { type: 'stdio' } : {}),
             command: 'npx',
             args: mcpArgs,
           },
@@ -212,6 +213,8 @@ export default function McpConfig() {
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400">
             Skips <code className="font-mono">isError: true</code> and payloads below {minSize} B automatically.
+            {mode === 'wrap' && preset === 'filesystem' &&
+              ' Note: this server declares output schemas, so clients that check them reject compressed replies. Use Standalone mode with file_path for it.'}
           </p>
         </div>
       </div>
