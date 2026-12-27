@@ -2,7 +2,15 @@
 
 ## From 0.4.1 or earlier
 
-**Versions 0.4.1 and earlier can return wrong data with no error.** For example, at level 3 an upper-case UUID came back in lower case. The list of faults is in the [changelog](../CHANGELOG.md).
+**Versions 0.4.1 and earlier can return wrong data with no error**, at the default level too. It happened with ordinary data, for example:
+
+- nested objects whose text holds a comma, quotation marks or a leading `+`, such as a phone number;
+- file paths in one Windows folder;
+- text that ends in different emoji;
+- email addresses in the first column;
+- upper-case UUIDs (level 3 and `auto`).
+
+The `v0.7.0` release on GitHub has most of these faults too. It was never published to npm. The full list is in the [changelog](../CHANGELOG.md).
 
 1. Find your version:
 

@@ -36,7 +36,7 @@ The two stream functions hold the whole value in memory. They are for convenienc
 | `deltaThreshold` | `3` | Fewest rows before delta columns are used |
 | `deltaAnchorInterval` | `0` | With `N` above 0, every `N`th row of a delta column is written in full. Read such text with 0.7.0 or later |
 | `deltaMonotonicIntegersOnly` | `false` | Use deltas only for integer columns that never change direction. Dates are not affected |
-| `indent` | `2` | Indentation width setting |
+| `indent` | `2` | Has no effect on the output today |
 | `maxDepth` | `64` | Deeper data throws. For untrusted input, limit its size and run parse where you can stop it after a time limit. |
 
 ### Damaged text

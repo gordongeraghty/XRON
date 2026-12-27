@@ -12,7 +12,6 @@
     <a href="package.json"><img src="https://img.shields.io/badge/node-%3E%3D20.0.0-ea580c.svg" alt="Node.js 20 or newer"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ea580c.svg" alt="MIT License"></a>
     <a href="https://gordongeraghty.github.io/XRON/"><img src="https://img.shields.io/badge/playground-interactive%20o200k__base-ea580c.svg" alt="Interactive Playground"></a>
-    <a href="https://glama.ai/mcp/servers/gordongeraghty/XRON"><img src="https://glama.ai/mcp/servers/gordongeraghty/XRON/badges/score.svg" alt="XRON MCP server score on Glama"></a>
   </p>
   <p>
     <strong>Install MCP in:</strong>
@@ -25,9 +24,6 @@
     <a href="#30-second-setup"><img src="https://img.shields.io/badge/OpenCode-install-ea580c" alt="Install in OpenCode"></a>
   </p>
 </div>
-
-**XRON (Extensible Reduced Object Notation)** is a zero-dependency lossless JSON token compressor and dual-mode `stdio` MCP server (`xron-mcp`) for **Antigravity, Claude Code, Cursor, VS Code, Windsurf, Codex, and OpenCode**. It strips repeated keys, quotes, braces, repeated multi-token strings, and sequential numeric or timestamp columns while preserving 100% lossless `XRON.parse(XRON.stringify(data))` round-trip identity with CRC32 (`@C`) checksums and `@N` row counts to detect damaged text.
-
 
 **XRON** (Extensible Reduced Object Notation) is a text format that writes JSON tables in less space, so that a language model reads fewer tokens. Code can decode it back to the same JSON data. The npm package `xron-format` holds a library, a command-line tool and an MCP server, with no runtime dependencies. MCP (Model Context Protocol) is the way apps such as Claude Code, Cursor and Codex connect an agent to tools.
 
@@ -210,7 +206,7 @@ Some values are not JSON data, and a few key names are dropped. Read [what does 
 <details>
 <summary>Does my model need to learn XRON?</summary>
 
-There is nothing to install in the model. Models read the text as it is, but not always as well as JSON. In `--wrap` mode, a one-line legend goes above each compressed reply. Test with your own questions.
+There is nothing to install in the model. A model reads the text as it is, but it may not read it as well as JSON. In `--wrap` mode, a one-line legend goes above each compressed reply. Test with your own questions.
 </details>
 
 <details>
@@ -246,8 +242,7 @@ All guides are listed in the [documentation hub](docs/README.md). Also: [format]
 ## Listings
 
 - npm: [`xron-format`](https://www.npmjs.com/package/xron-format)
-- MCP Registry: `io.github.gordongeraghty/xron`
-- Glama: [XRON MCP server](https://glama.ai/mcp/servers/gordongeraghty/XRON)
+- [MCP Registry](https://registry.modelcontextprotocol.io/): `io.github.gordongeraghty/xron`
 
 ## License
 

@@ -300,7 +300,7 @@ The three profiles hold the same values, so the option does not change the outpu
 The layers must execute in a specific order:
 
 - **Schema extraction first** (L1): All subsequent layers operate on schema-aware data. Dictionary encoding only considers values (not keys). Delta encoding operates on columns defined by the schema.
-- **Positional streaming before dictionary** (L2 before L3): Values must be extracted from objects before we can count string frequencies for the dictionary.
+- **Dictionary before positional rows** (L3 before L2): the rows hold `$` references, so the dictionary is built from the whole value first.
 - **Type encoding before templates** (L4 before L5): Booleans and dates are encoded to their compact forms before template and substring analysis examines the column values.
 - **Column templates before substring dictionary** (L5 before L6): Templates capture whole-column prefix/suffix patterns first. The substring dictionary then operates on remaining values not covered by templates, avoiding double-compression.
 - **Delta before repeat** (L7 internal ordering): Delta encoding changes numeric values to `+N` notation, which should not be confused with repeat markers. Repeat encoding explicitly skips delta columns.

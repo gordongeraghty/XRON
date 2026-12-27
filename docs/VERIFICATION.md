@@ -97,7 +97,7 @@ unbalanced quotes. Precise attribution changed the entire fix order.
 
 ### 2.3 Packaged-artefact verification
 
-The packed library was installed into an empty project and round-tripped through both entry points. For 0.7.1 the package was installed from npm into an empty folder, `doctor` passed, and 15 kinds of data that earlier versions got wrong came back right at every level.
+The packed library was installed into an empty project and round-tripped through both entry points. For 0.7.1 the package was installed from npm into an empty folder, `doctor` passed, and 14 kinds of data that earlier versions got wrong came back right at every level.
 
 ```bash
 npm pack
