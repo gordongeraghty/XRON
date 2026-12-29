@@ -25,6 +25,17 @@ export default function App() {
         <Route path="/mcp-config" element={<McpConfig />} />
         <Route path="/spec" element={<Spec />} />
       </Routes>
+      <footer className="max-w-screen-xl mx-auto px-4 py-6 flex justify-center">
+        <a href="https://serverdex.io/server/io-github-gordongeraghty-xron?utm_source=badge">
+          <img
+            src="https://serverdex.io/brand/badge.svg"
+            alt="XRON Compression Engine, CLI & MCP Proxy – listed on Serverdex"
+            width={123}
+            height={40}
+            loading="lazy"
+          />
+        </a>
+      </footer>
     </div>
   )
 }

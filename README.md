@@ -247,6 +247,9 @@ All guides are listed in the [documentation hub](docs/README.md). Also: [format]
 
 - npm: [`xron-format`](https://www.npmjs.com/package/xron-format)
 - [MCP Registry](https://registry.modelcontextprotocol.io/): `io.github.gordongeraghty/xron`
+- [Serverdex](https://serverdex.io/server/io-github-gordongeraghty-xron)
+
+[![XRON Compression Engine, CLI & MCP Proxy – listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-gordongeraghty-xron?utm_source=badge)
 
 ## License
 
